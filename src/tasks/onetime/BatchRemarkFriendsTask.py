@@ -20,8 +20,6 @@
 换算 ROI 与模板，1080P 同样可用。OCR 文案只写简体中文。
 """
 
-import re
-
 from qfluentwidgets import FluentIcon
 
 from src.tasks.mixin.common import Common
@@ -38,9 +36,6 @@ REMARK_INPUT_ROI = (380, 240, 520, 200)
 REMARK_CONFIRM_ROI = (380, 460, 520, 180)
 #: 单次运行最多尝试的好友行数（防止异常空转）
 MAX_ROUNDS = 300
-
-TEXT_REMARK = re.compile(r"备注")
-TEXT_CONFIRM = re.compile(r"^(确定|确认|保存|完成)$")
 
 
 class BatchRemarkFriendsTask(FriendVisitAdvancedMixin, Common):
@@ -160,7 +155,7 @@ class BatchRemarkFriendsTask(FriendVisitAdvancedMixin, Common):
     def open_remark_editor(self):
         """在好友资料页点「备注」。"""
         for _ in range(2):
-            button = self.adv_find_text(self.adv_box(PROFILE_REMARK_ROI), TEXT_REMARK, 0.6)
+            button = self.adv_find_text(self.adv_box(PROFILE_REMARK_ROI), self.lang.friend_mixin.remark_entry, 0.6)
             if button is not None:
                 self.click(button, after_sleep=1.0)
                 return True
@@ -189,7 +184,7 @@ class BatchRemarkFriendsTask(FriendVisitAdvancedMixin, Common):
         self.sleep(0.6)
 
     def confirm_remark(self):
-        button = self.adv_find_text(self.adv_box(REMARK_CONFIRM_ROI), TEXT_CONFIRM, 0.6)
+        button = self.adv_find_text(self.adv_box(REMARK_CONFIRM_ROI), self.lang.friend_mixin.remark_confirm, 0.6)
         if button is not None:
             self.click(button, after_sleep=0.8)
             return True

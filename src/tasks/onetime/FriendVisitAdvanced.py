@@ -116,17 +116,8 @@ ASSIST_FULL_ICON_ROI = (980, 300, 300, 250)
 ASSIST_FULL_TEXT_ROI = (480, 290, 800, 270)
 
 # ---- OCR 文案（仅简体中文）----
-TEXT_TERMINAL_HINT = re.compile(r"打开访客终端")
-TEXT_TERMINAL_TITLE = re.compile(r"访客终端")
-TEXT_CLUE_SUCCESS = re.compile(r"额外奖励")
-TEXT_CLUE_FULL = re.compile(r"情报交流")
-TEXT_NEXUS_SUCCESS = re.compile(r"心情恢复")
-TEXT_MFG_SUCCESS = re.compile(r"制造加速")
-TEXT_ASSIST_FULL = re.compile(r"明日再来")
-TEXT_QUICK_VISIT = re.compile(r"快速拜访下位")
 TEXT_FRIEND_NAME = re.compile(r"#")
 #: 好友详情页「情报交流进行中」
-TEXT_CLUE_IN_PROGRESS = re.compile(r"情报交流进行中")
 #: MaaEnd ``ExpendableRecognition`` 的 key 归一化，必须照抄，
 #: 否则同一个人「带备注 / 不带备注」会被当成两个人重复拜访。
 ROW_KEY_PATTERN = re.compile(r"(?:[（(])?([^（（）)]*#\d+)")
@@ -295,7 +286,7 @@ class FriendVisitAdvancedMixin:
                 self.adv_click_alt(menu)
                 self.sleep(1.5)
                 continue
-            friend_item = self.adv_find_text(self.adv_box(MENU_LIST_ROI), re.compile(r"好友"))
+            friend_item = self.adv_find_text(self.adv_box(MENU_LIST_ROI), self.lang.friend_mixin.menu_friend)
             if friend_item is not None:
                 self.log_info("点击菜单里的「好友」")
                 self.click(friend_item, after_sleep=1.2)
@@ -456,7 +447,10 @@ class FriendVisitAdvancedMixin:
 
     def adv_friend_has_activity(self, targets):
         """好友详情页：有情报交流进行中，或所选舱室可助力（MaaEnd VisitFriendsCheckAssist）。"""
-        if self.adv_find_text(self.adv_box(FRIEND_CLUE_ROI), TEXT_CLUE_IN_PROGRESS, 0.6) is not None:
+        if (
+            self.adv_find_text(self.adv_box(FRIEND_CLUE_ROI), self.lang.friend_mixin.clue_exchange_in_progress, 0.6)
+            is not None
+        ):
             return True
         if not targets:
             return False
@@ -483,12 +477,14 @@ class FriendVisitAdvancedMixin:
     # ---------- 访客终端 ----------
 
     def adv_in_terminal(self):
-        return self.adv_find_text(self.adv_box(TERMINAL_TITLE_ROI), TEXT_TERMINAL_TITLE, 0.6) is not None
+        return (
+            self.adv_find_text(self.adv_box(TERMINAL_TITLE_ROI), self.lang.friend_mixin.terminal_title, 0.6) is not None
+        )
 
     def adv_open_guest_terminal(self):
         """Alt+点「打开访客终端」，最多三轮（MaaEnd RepeatUntilFoundAction）。"""
         for _ in range(3):
-            hint = self.adv_find_text(self.adv_box(TERMINAL_HINT_ROI), TEXT_TERMINAL_HINT, 0.6)
+            hint = self.adv_find_text(self.adv_box(TERMINAL_HINT_ROI), self.lang.friend_mixin.terminal_open_hint, 0.6)
             if hint is None:
                 return self.adv_in_terminal()
             self.adv_click_alt(hint)
@@ -530,13 +526,16 @@ class FriendVisitAdvancedMixin:
         if button is None:
             return False
         self.click(button, after_sleep=0.8)
-        if self.wait_until(lambda: self.adv_find_text(region, TEXT_CLUE_SUCCESS, 0.6) is not None, time_out=6):
+        if self.wait_until(
+            lambda: self.adv_find_text(region, self.lang.friend_mixin.clue_exchange_success, 0.6) is not None,
+            time_out=6,
+        ):
             self.log_info("情报交流成功")
             return True
         return False
 
     def adv_clue_full(self):
-        text = self.adv_find_text(self.adv_box(CLUE_FULL_ROI), TEXT_CLUE_FULL, 0.6)
+        text = self.adv_find_text(self.adv_box(CLUE_FULL_ROI), self.lang.friend_mixin.clue_exchange, 0.6)
         if text is None:
             return False
         zero = self.adv_find_text(self.adv_box(CLUE_FULL_ROI), re.compile(r"^\s*0\s*$"), 0.6)
@@ -549,14 +548,17 @@ class FriendVisitAdvancedMixin:
             return self.adv_assist_card(
                 NEXUS_ROI,
                 f"{VISIT_TEMPLATE_DIR}/TerminalControlNexus.png",
-                TEXT_NEXUS_SUCCESS,
+                self.lang.friend_mixin.assist_nexus_success,
                 (0, 0, 250, 200),
             )
         if target == self.ASSIST_MFG:
             done = False
             for roi in MFG_CABIN_ROIS:
                 if self.adv_assist_card(
-                    roi, f"{VISIT_TEMPLATE_DIR}/TerminalMFGCabin.png", TEXT_MFG_SUCCESS, (0, 0, 200, 200)
+                    roi,
+                    f"{VISIT_TEMPLATE_DIR}/TerminalMFGCabin.png",
+                    self.lang.friend_mixin.assist_mfg_success,
+                    (0, 0, 200, 200),
                 ):
                     done = True
             return done
@@ -595,14 +597,16 @@ class FriendVisitAdvancedMixin:
         icon = self.adv_find_one(f"{VISIT_TEMPLATE_DIR}/TerminalNotice.png", self.adv_box(ASSIST_FULL_ICON_ROI))
         if icon is None:
             return False
-        return self.adv_find_text(self.adv_box(ASSIST_FULL_TEXT_ROI), TEXT_ASSIST_FULL, 0.6) is not None
+        return (
+            self.adv_find_text(self.adv_box(ASSIST_FULL_TEXT_ROI), self.lang.friend_mixin.assist_full, 0.6) is not None
+        )
 
     # ---------- 快速拜访 ----------
 
     def adv_quick_visit_next(self, targets):
         """点「快速拜访下一位」直接进入下一位好友的船；成功返回 True。"""
         for _ in range(3):
-            hint = self.adv_find_text(self.adv_box(QUICK_VISIT_ROI), TEXT_QUICK_VISIT, 0.55)
+            hint = self.adv_find_text(self.adv_box(QUICK_VISIT_ROI), self.lang.friend_mixin.quick_visit, 0.55)
             if hint is None:
                 return False
             # 未勾选任何助力时，MaaEnd 还要求提示上带线索交换标记

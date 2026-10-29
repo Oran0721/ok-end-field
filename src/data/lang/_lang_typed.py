@@ -361,6 +361,82 @@ class DeliveryTaskModule(_LangModuleBaseT):
     """交货"""
 
 
+class FriendMixinModule(_LangModuleBaseT):
+    """friend_mixin — OCR 语言节点（值取自 zh_CN）"""
+
+    menu_friend: re.Pattern[str]
+    """好友"""
+
+    friends_add_title: re.Pattern[str]
+    """添加好友|新增好友"""
+
+    change_batch: re.Pattern[str]
+    """换一批"""
+
+    friend_list_full: re.Pattern[str]
+    """好友列表已满"""
+
+    remark_entry: re.Pattern[str]
+    """备注"""
+
+    remark_confirm: re.Pattern[str]
+    """^(确定|确认|保存|完成)$"""
+
+    terminal_open_hint: re.Pattern[str]
+    """打开访客终端"""
+
+    terminal_title: re.Pattern[str]
+    """访客终端"""
+
+    clue_exchange: re.Pattern[str]
+    """情报交流"""
+
+    clue_exchange_in_progress: re.Pattern[str]
+    """情报交流进行中"""
+
+    clue_exchange_success: re.Pattern[str]
+    """额外奖励"""
+
+    assist_nexus_success: re.Pattern[str]
+    """心情恢复"""
+
+    assist_mfg_success: re.Pattern[str]
+    """制造加速"""
+
+    assist_full: re.Pattern[str]
+    """明日再来"""
+
+    quick_visit: re.Pattern[str]
+    """快速拜访下位"""
+
+
+class GameFlowMixinModule(_LangModuleBaseT):
+    """game_flow_mixin — OCR 语言节点（值取自 zh_CN）"""
+
+    k_8b2ca27a: re.Pattern[str]
+    """点击空白处继续"""
+
+    k_7cd2e0c0: re.Pattern[str]
+    """结束拜访"""
+
+
+class LiaisonMixinModule(_LangModuleBaseT):
+    """liaison_mixin — OCR 语言节点（值取自 zh_CN）"""
+
+    k_80b758b9: str
+    """中央环厅"""
+
+
+class LoginMixinModule(_LangModuleBaseT):
+    """login_mixin — OCR 语言节点（值取自 zh_CN）"""
+
+    ms: re.Pattern[str]
+    """ms"""
+
+    k_20275ef2: re.Pattern[str]
+    """上次"""
+
+
 class MatrixCleanTaskModule(_LangModuleBaseT):
     """matrix_clean_task — OCR 语言节点（值取自 zh_CN）"""
 
@@ -396,33 +472,6 @@ class MatrixCleanTaskModule(_LangModuleBaseT):
 
     k_feecb1e6: re.Pattern[str]
     """^退出$"""
-
-
-class GameFlowMixinModule(_LangModuleBaseT):
-    """game_flow_mixin — OCR 语言节点（值取自 zh_CN）"""
-
-    k_8b2ca27a: re.Pattern[str]
-    """点击空白处继续"""
-
-    k_7cd2e0c0: re.Pattern[str]
-    """结束拜访"""
-
-
-class LiaisonMixinModule(_LangModuleBaseT):
-    """liaison_mixin — OCR 语言节点（值取自 zh_CN）"""
-
-    k_80b758b9: str
-    """中央环厅"""
-
-
-class LoginMixinModule(_LangModuleBaseT):
-    """login_mixin — OCR 语言节点（值取自 zh_CN）"""
-
-    ms: re.Pattern[str]
-    """ms"""
-
-    k_20275ef2: re.Pattern[str]
-    """上次"""
 
 
 class TakeDeliveryTaskModule(_LangModuleBaseT):
@@ -783,10 +832,11 @@ class _LangAccessorTyped:
     daily_shop_mixin: DailyShopMixinModule
     daily_trade_mixin: DailyTradeMixinModule
     DeliveryTask: DeliveryTaskModule
-    matrix_clean_task: MatrixCleanTaskModule
+    friend_mixin: FriendMixinModule
     game_flow_mixin: GameFlowMixinModule
     liaison_mixin: LiaisonMixinModule
     login_mixin: LoginMixinModule
+    matrix_clean_task: MatrixCleanTaskModule
     TakeDeliveryTask: TakeDeliveryTaskModule
     WarehouseTransferTask: WarehouseTransferTaskModule
     world_map: WorldMapModule

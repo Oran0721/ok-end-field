@@ -16,7 +16,6 @@
 """
 
 import os
-import re
 
 import cv2
 from qfluentwidgets import FluentIcon
@@ -62,11 +61,6 @@ MAX_SCROLLS_PER_BATCH = 6
 MAX_EMPTY_BATCHES = 3
 #: 列表到底的静帧相似度阈值
 LIST_COMPLETE_THRESHOLD = 0.98
-
-FRIEND_ITEM_TEXT = re.compile(r"好友|(?i:friends)|フレンド|친구")
-ADD_BUTTON_TEXT = re.compile(r"添加好友|新增好友|(?i:add\s*friend)|フレンド追加")
-CHANGE_BATCH_TEXT = re.compile(r"换一批|換一批|(?i:refresh\s*list)|リスト更新")
-FRIEND_FULL_TEXT = re.compile(r"好友列表已满|好友列表已滿")
 
 
 class BatchAddFriendsTask(Common):
@@ -158,10 +152,12 @@ class BatchAddFriendsTask(Common):
         return True
 
     def on_add_page(self):
-        return bool(self.ocr(box=self._roi(ADD_PAGE_TITLE_ROI), match=ADD_BUTTON_TEXT, threshold=0.7))
+        return bool(
+            self.ocr(box=self._roi(ADD_PAGE_TITLE_ROI), match=self.lang.friend_mixin.friends_add_title, threshold=0.7)
+        )
 
     def find_friend_menu_item(self):
-        results = self.ocr(box=self._roi(MENU_LIST_ROI), match=FRIEND_ITEM_TEXT, threshold=0.7)
+        results = self.ocr(box=self._roi(MENU_LIST_ROI), match=self.lang.friend_mixin.menu_friend, threshold=0.7)
         return results[0] if results else None
 
     # ---------- 陌生人批量添加 ----------
@@ -217,14 +213,16 @@ class BatchAddFriendsTask(Common):
 
     def find_add_button(self):
         """在右侧列表区域找「添加好友」按钮；无结果返回 None。"""
-        results = self.ocr(box=self._roi(LIST_ROI), match=ADD_BUTTON_TEXT, threshold=0.7)
+        results = self.ocr(box=self._roi(LIST_ROI), match=self.lang.friend_mixin.friends_add_title, threshold=0.7)
         return results[0] if results else None
 
     def friend_list_full(self):
-        return bool(self.ocr(box=self._roi(FRIEND_FULL_ROI), match=FRIEND_FULL_TEXT, threshold=0.7))
+        return bool(
+            self.ocr(box=self._roi(FRIEND_FULL_ROI), match=self.lang.friend_mixin.friend_list_full, threshold=0.7)
+        )
 
     def change_batch(self):
-        results = self.ocr(box=self._roi(CHANGE_BATCH_ROI), match=CHANGE_BATCH_TEXT, threshold=0.7)
+        results = self.ocr(box=self._roi(CHANGE_BATCH_ROI), match=self.lang.friend_mixin.change_batch, threshold=0.7)
         if not results:
             return False
         self.log_info(self.tr("点击「换一批」"))
