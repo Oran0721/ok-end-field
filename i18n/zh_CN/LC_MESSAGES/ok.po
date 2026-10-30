@@ -3496,4 +3496,16 @@ msgid "是否前往「贵重品库/武器基质」分解全部可分解基质，
 msgstr "是否前往「贵重品库/武器基质」分解全部可分解基质，直到无可分解。"
 
 msgid "Game path does not exist, Please open game manually!"
-msgstr "The game path is not recorded yet. Please open the game manually once; the app will detect the window and remember the path automatically, so no manual configuration is needed."
+msgstr "尚未记录游戏路径。请先手动开一次游戏，程序会自动识别窗口并记住路径，之后无需再手动配置。"
+
+msgid "百趣演武"
+msgstr "百趣演武"
+
+msgid "按配置次数完成百趣演武：每轮抽至战力超过10或满5张，每局自动完成两轮战斗。"
+msgstr "按配置次数完成百趣演武：每轮抽至战力超过10或满5张，每局自动完成两轮战斗。"
+
+msgid "刷取次数"
+msgstr "刷取次数"
+
+msgid "每次最多包含两轮挑战，挑战中断也计为一次；中途启动会将当前局计为一次。"
+msgstr "每次最多包含两轮挑战，挑战中断也计为一次；中途启动会将当前局计为一次。"
