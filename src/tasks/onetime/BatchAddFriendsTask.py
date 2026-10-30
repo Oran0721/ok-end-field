@@ -93,20 +93,30 @@ class BatchAddFriendsTask(Common):
         self._template_cache = {}
         self._list_snapshot = None
         self.log_info(f"当前分辨率 {self.screen_width}x{self.screen_height}，好友坐标按 1280x720 等比换算")
-        # 游戏可能还停在加载、剧情、弹窗或别的菜单上，先回大世界再导航。
+        # 优先：用户可能已手动停在「添加好友」页。能确认就直接开加，绝不再把页面退出去。
+        if self.on_add_page():
+            self.log_info(self.tr("检测到已在「添加好友」页面，直接进入添加流程"))
+            self.add_strangers()
+            return
+        # 已停在好友相关界面（但不是添加页）：尽量在其内部点进「添加好友」，绝不退回大世界。
+        if self.on_friend_page() and self.enter_friend_add_page(allow_ensure_main=False):
+            self.add_strangers()
+            return
+        # 前面的保守尝试都失败：说明不在好友界面附近，退回大世界按完整流程重走一遍。
         self.ensure_main(time_out=180)
-        if not self.enter_friend_add_page():
+        if not self.enter_friend_add_page(allow_ensure_main=True):
             self.log_error(self.tr("未能进入「好友 → 添加好友」页面，已停止"))
             return
         self.add_strangers()
 
     # ---------- 场景导航 ----------
 
-    def enter_friend_add_page(self):
+    def enter_friend_add_page(self, allow_ensure_main=True):
         """从当前界面一路走到「好友 → 添加好友」。
 
         界面可能还在切换（加载、剧情、弹窗），单轮什么都匹配不到时不要立刻放弃：
-        先等画面稳定，再尝试退回大世界重走一遍。
+        先等画面稳定，再尝试退回大世界重走一遍。``allow_ensure_main`` 为 False 时
+        （例如用户已手动停在好友界面）绝不主动退回大世界，避免把用户所在的页面退出去。
         """
         for attempt in range(6):
             if self.on_add_page():
@@ -128,7 +138,7 @@ class BatchAddFriendsTask(Common):
             if self.open_world_menu():
                 continue
             # 三个候选都没匹配到：界面可能还没就绪，或卡在别的弹窗里
-            if attempt >= 2:
+            if attempt >= 2 and allow_ensure_main:
                 self.log_info(self.tr("未识别到好友入口，先返回大世界再重试"))
                 self.ensure_main(time_out=60)
             else:
@@ -136,6 +146,15 @@ class BatchAddFriendsTask(Common):
                 self.wait_ui_stable(stable_time=0.5, max_wait=3, refresh_interval=0.3)
                 self.sleep(0.8)
         return self.on_add_page()
+
+    def on_friend_page(self):
+        """粗略判断当前是否停在好友相关界面（好友列表 / 添加好友等子页）。
+
+        命中说明用户已经手动进到了好友界面，此时不应再调用 ``ensure_main`` 退出去。
+        """
+        return bool(
+            self.ocr(box=self._roi((0, 0, 200, 60)), match=self.lang.friend_mixin.menu_friend, threshold=0.7)
+        )
 
     def open_world_menu(self):
         """大世界菜单按钮：Alt + 左键打开菜单。"""
