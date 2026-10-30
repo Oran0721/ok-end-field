@@ -4,10 +4,13 @@
 
 1. 大世界左上角菜单按钮做模板匹配，**Alt + 左键**打开菜单；
 2. 菜单总列表里 OCR「好友」并点击；
-3. 好友菜单顶部模板匹配「添加好友」入口并点击；
+3. 好友页面顶部标签行里 OCR「添加好友」标签并点击；
 4. 陌生人列表右侧 OCR 定位可点的「添加好友」按钮，点一下发一个申请；
 5. 一屏没有按钮就继续下滑，滑到列表底部再点「换一批」；
 6. 每次点击后检查「好友列表已满」，满员提前结束。
+
+如果用户已经手动停在「添加好友」页或好友列表，任务会直接进入添加流程，**绝不退回大世界**，
+避免把用户所在的页面退出去。
 
 坐标
 ----
@@ -31,8 +34,6 @@ BASE_HEIGHT = 720
 WORLD_MENU_ROI = (1080, 0, 200, 200)
 #: 菜单总列表（MaaEnd 原值 [-400,0,400,720]，右锚 → 880），里面有「好友」项
 MENU_LIST_ROI = (880, 0, 400, 720)
-#: 好友菜单顶部，含「添加好友」入口图标
-ADD_ENTRY_ROI = (620, 0, 200, 120)
 #: 陌生人列表右侧区域，每个条目「添加好友」按钮所在列
 LIST_ROI = (1122, 102, 157, 570)
 #: 「换一批」按钮
@@ -41,6 +42,10 @@ CHANGE_BATCH_ROI = (1151, 648, 55, 26)
 FRIEND_FULL_ROI = (481, 108, 304, 29)
 #: 添加好友页左上角标题
 ADD_PAGE_TITLE_ROI = (0, 0, 200, 60)
+#: 好友列表页左上角识别区（与 FriendVisitAdvanced 一致，用 OnFriendList.png 判定）
+ON_FRIEND_LIST_ROI = (0, 0, 191, 136)
+#: 好友页面顶部标签行，里面有「添加好友」标签（与 FriendVisitAdvanced 使用同一行）
+ADD_TAB_ROI = (350, 0, 620, 80)
 #: 陌生人列表区域，用于判断是否已经滑到底
 LIST_REGION_ROI = (46, 114, 1052, 498)
 
@@ -48,11 +53,8 @@ LIST_REGION_ROI = (46, 114, 1052, 498)
 TEMPLATE_ROOT = os.path.join("assets", "templates")
 #: 大世界菜单按钮模板
 WORLD_MENU_TEMPLATES = ("scene_manager/WorldMenu.png",)
-#: 好友菜单顶部「添加好友」入口模板
-ADD_ENTRY_TEMPLATES = (
-    "batch_add_friends/addFriend.png",
-    "batch_add_friends/addFriend2.png",
-)
+#: 已在好友列表页的判定模板（MaaEnd 同款，已验证可靠）
+ON_FRIEND_LIST_TEMPLATE = "friend_visit/OnFriendList.png"
 #: 模板匹配阈值
 TEMPLATE_THRESHOLD = 0.8
 #: 单批内最多下滑几次；到底后不再滑
@@ -117,24 +119,31 @@ class BatchAddFriendsTask(Common):
         界面可能还在切换（加载、剧情、弹窗），单轮什么都匹配不到时不要立刻放弃：
         先等画面稳定，再尝试退回大世界重走一遍。``allow_ensure_main`` 为 False 时
         （例如用户已手动停在好友界面）绝不主动退回大世界，避免把用户所在的页面退出去。
+
+        「添加好友」标签用 OCR 认文字而不是模板匹配：模板是 21x24 的小图标，阈值 0.8
+        经常匹配不上（实测 OCR 置信度 0.88~1.00 稳定得多）。
         """
         for attempt in range(6):
             if self.on_add_page():
                 return True
-            # 已在好友菜单：点顶部「添加好友」入口
-            entry = self.find_template(ADD_ENTRY_ROI, ADD_ENTRY_TEMPLATES)
-            if entry is not None:
-                self.log_info(self.tr("点击「添加好友」入口"))
-                self.click(entry[0], entry[1])
-                self.sleep(1.2)
+            # 已在好友列表页：只需要点顶部「添加好友」标签，别再去动大世界菜单。
+            if self.on_friend_list():
+                tab = self.find_add_tab()
+                if tab is not None:
+                    self.log_info(self.tr("点击「添加好友」标签"))
+                    self.click_box(tab, after_sleep=1.2)
+                    continue
+                # 在好友列表里却没找到标签：多半是画面还在切换
+                self.log_info(self.tr("未识别到「添加好友」标签，等待界面稳定后重试"))
+                self.wait_ui_stable(stable_time=0.5, max_wait=3, refresh_interval=0.3)
+                self.sleep(0.8)
                 continue
-            # 已在菜单总列表：点「好友」
+            # 不在好友列表：依次尝试菜单里的「好友」→ 打开大世界菜单
             friend = self.find_friend_menu_item()
             if friend is not None:
                 self.log_info(self.tr("点击菜单里的「好友」"))
                 self.click_box(friend, after_sleep=1.2)
                 continue
-            # 在大世界：Alt+左键打开菜单
             if self.open_world_menu():
                 continue
             # 三个候选都没匹配到：界面可能还没就绪，或卡在别的弹窗里
@@ -152,9 +161,16 @@ class BatchAddFriendsTask(Common):
 
         命中说明用户已经手动进到了好友界面，此时不应再调用 ``ensure_main`` 退出去。
         """
-        return bool(
-            self.ocr(box=self._roi((0, 0, 200, 60)), match=self.lang.friend_mixin.menu_friend, threshold=0.7)
-        )
+        return self.on_friend_list()
+
+    def on_friend_list(self):
+        """是否已在好友列表页：用 MaaEnd 同款 ``OnFriendList.png`` 判定。"""
+        return self.find_template(ON_FRIEND_LIST_ROI, (ON_FRIEND_LIST_TEMPLATE,)) is not None
+
+    def find_add_tab(self):
+        """在好友页面顶部标签行找「添加好友」标签，返回命中框或 None。"""
+        results = self.ocr(box=self._roi(ADD_TAB_ROI), match=self.lang.friend_mixin.friends_add_title, threshold=0.7)
+        return results[0] if results else None
 
     def open_world_menu(self):
         """大世界菜单按钮：Alt + 左键打开菜单。"""
