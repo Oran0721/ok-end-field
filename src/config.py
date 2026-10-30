@@ -178,7 +178,6 @@ config = {
         ["src.tasks.onetime.DeliveryTask", "DeliveryTask"],
         ["src.tasks.onetime.BattleTask", "BattleTask"],
         ["src.tasks.onetime.DemoDrawTask", "DemoDrawTask"],
-        ["src.tasks.onetime.DemoArenaTask", "DemoArenaTask"],
         ["src.tasks.onetime.YingTuoTask", "YingTuoTask"],
         ["src.tasks.onetime.BatchAddFriendsTask", "BatchAddFriendsTask"],
         ["src.tasks.onetime.BatchRemarkFriendsTask", "BatchRemarkFriendsTask"],
