@@ -1,24 +1,28 @@
-"""批量给好友添加备注。
+"""批量给好友写备注。
 
-只处理列表里**还没有备注**的好友：备注已经存在的好友一律跳过，因此可以反复运行。
+两条逻辑
+--------
+1. **未备注的好友**：写入「未备注时写入的备注」（下称 A）。
+2. **已有备注的好友**：满足筛选条件、且当前备注既不是 A 也不是 B 时，更新为
+   「已有备注时更新为」（下称 B）。
+
+备注已经等于 A 或 B 的好友一律跳过，因此任务可以反复运行，不会重复点开同一批人。
+
+实现上按「备注只可能是小写英文字母与数字」来处理，不做额外的字符校验或清理。
+两项都留空时任务直接停止；只填一项则只执行对应那条逻辑。
 
 流程
 ----
 1. 大世界 → Alt+点左上角菜单 → 「好友」→ 好友列表（与批量加好友同一套导航）；
 2. 用好友行里的「进船」按钮定位行，OCR 读出「名字#编号（备注）」；
-3. 名字里没有括号 = 没有备注 → 点开该好友资料 → 点「备注」→ 清空并输入新备注 → 确认 → 返回列表；
+3. 按上面两条逻辑算出目标备注 → 点开好友资料 → 点「备注」→ 清空并粘贴 → 确认 → 返回；
 4. 处理完一屏就滚动，列表到底即结束。
-
-配置
-----
-- 备注内容：写进备注的文本，默认「自动」；
-- 追加序号：开启后按处理顺序追加 1、2、3…，避免所有人备注完全一样；
-- 最大处理数量：0 表示不限制；
-- 只处理可交流情报的好友：只给列表里带「可情报交流」标记的好友加备注。
 
 坐标按 **1280x720** 标定（与 MaaEnd 一致），运行时按 ``screen_width / 1280`` 等比
 换算 ROI 与模板，1080P 同样可用。OCR 文案只写简体中文。
 """
+
+from typing import ClassVar
 
 from qfluentwidgets import FluentIcon
 
@@ -39,11 +43,15 @@ MAX_ROUNDS = 300
 
 
 class BatchRemarkFriendsTask(FriendVisitAdvancedMixin, Common):
-    """给没有备注的好友批量添加备注。"""
+    """按「未备注写 A / 已有备注改 B」两条逻辑批量写好友备注。"""
 
-    CFG_REMARK_TEXT = "备注内容"
+    CFG_REMARK_ADD = "未备注时写入的备注"
+    CFG_REMARK_UPDATE = "已有备注时更新为"
     CFG_MAX_COUNT = "最大处理数量"
     CFG_CLUE_ONLY = "只处理可交流情报的好友"
+
+    #: 旧版本只有一个「备注内容」，语义是「写给没有备注的好友」，对应新的 A。
+    config_key_migrations: ClassVar[dict[str, str]] = {"备注内容": CFG_REMARK_ADD}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -51,10 +59,11 @@ class BatchRemarkFriendsTask(FriendVisitAdvancedMixin, Common):
         self.icon = FluentIcon.PEOPLE
         self.group_name = "日常任务"
         self.group_icon = FluentIcon.CALENDAR
-        self.description = "给好友列表里没有备注的好友批量添加备注，已有备注的好友会跳过。"
+        self.description = "批量写好友备注：未备注的写成 A，已有备注的更新为 B，已等于 A 或 B 的跳过。"
         self.default_config.update(
             {
-                self.CFG_REMARK_TEXT: "",
+                self.CFG_REMARK_ADD: "",
+                self.CFG_REMARK_UPDATE: "",
                 self.CFG_MAX_COUNT: 0,
                 self.CFG_CLUE_ONLY: False,
             }
@@ -62,11 +71,13 @@ class BatchRemarkFriendsTask(FriendVisitAdvancedMixin, Common):
         self.config_type[self.CFG_MAX_COUNT] = {"min": 0, "max": 200}
         self.config_description.update(
             {
-                self.CFG_REMARK_TEXT: "要写进游戏内好友备注的文本，由你自行填写；只处理还没有备注的好友。",
+                self.CFG_REMARK_ADD: "还没有备注的好友写成这个备注（A）。留空表示不处理这一类。",
+                self.CFG_REMARK_UPDATE: (
+                    "已有备注的好友更新为这个备注（B）；当前备注等于 A 或 B 的会跳过。留空表示不处理这一类。"
+                ),
                 self.CFG_MAX_COUNT: "本次最多处理多少个好友，0 表示不限制。",
                 self.CFG_CLUE_ONLY: (
-                    "开启后只给列表里带「可情报交流」标记的好友加备注，其它好友跳过。\n"
-                    "用于「参与情报交流的好友」这一批人。"
+                    "开启后只处理列表里带「可情报交流」标记的好友，其它好友跳过。\n上面两条逻辑都受这个开关约束。"
                 ),
             }
         )
@@ -77,15 +88,21 @@ class BatchRemarkFriendsTask(FriendVisitAdvancedMixin, Common):
         self._visit_templates = {}
         self._list_snapshot = None
         self.log_info(f"当前分辨率 {self.screen_width}x{self.screen_height}，备注坐标按 1280x720 等比换算")
+
+        add_text = self.remark_setting(self.CFG_REMARK_ADD)
+        update_text = self.remark_setting(self.CFG_REMARK_UPDATE)
+        if not add_text and not update_text:
+            self.log_error("「未备注时写入的备注」与「已有备注时更新为」至少要填一项，任务已停止")
+            return
+        if add_text and add_text == update_text:
+            self.log_warning("两项备注内容相同：已有备注的好友会被全部跳过，只处理未备注的好友")
+
         if not self.adv_enter_friend_list():
             self.log_error("未能进入好友列表，好友批量备注结束")
             return
+
         max_count = int(self.config.get(self.CFG_MAX_COUNT, 0) or 0)
         clue_only = bool(self.config.get(self.CFG_CLUE_ONLY, False))
-        remark = str(self.config.get(self.CFG_REMARK_TEXT, "") or "").strip()
-        if not remark:
-            self.log_error("还没有填写「备注内容」，请先在任务配置里填好要写的备注文本")
-            return
 
         handled = 0
         visited = set()
@@ -95,17 +112,19 @@ class BatchRemarkFriendsTask(FriendVisitAdvancedMixin, Common):
             if rounds > MAX_ROUNDS:
                 self.log_warning("处理轮次过多，提前结束")
                 break
-            row = self.pick_row_to_remark(visited, clue_only)
-            if row is None:
+            action = self.pick_row_to_remark(visited, clue_only, add_text, update_text)
+            if action is None:
                 if self.adv_list_at_bottom():
                     self.log_info("好友列表已扫到底")
                     break
                 self.adv_scroll_list()
                 continue
+            row, target = action
             visited.add(row["key"])
-            if self.remark_one(row, remark):
+            if self.remark_one(row, target):
                 handled += 1
-                self.log_info(f"已为好友 {row['text']} 添加备注：{remark}")
+                verb = "添加备注" if not row.get("remark") else "更新备注"
+                self.log_info(f"已为好友 {row['text']} {verb}：{target}")
             else:
                 self.log_warning(f"好友 {row['text']} 备注失败，跳过", images=[self.frame])
             if max_count and handled >= max_count:
@@ -113,16 +132,35 @@ class BatchRemarkFriendsTask(FriendVisitAdvancedMixin, Common):
                 break
         self.log_info(f"好友批量备注结束，本次处理 {handled} 位好友")
 
+    # ---------- 配置 ----------
+
+    def remark_setting(self, key):
+        """读取一项备注配置；留空表示关闭对应那条逻辑。"""
+        return str(self.config.get(key, "") or "").strip()
+
     # ---------- 筛选 ----------
 
-    def pick_row_to_remark(self, visited, clue_only):
+    def pick_row_to_remark(self, visited, clue_only, add_text="", update_text=""):
+        """挑下一位需要改备注的好友，返回 ``(行, 目标备注)``；没有则返回 ``None``。"""
         for row in self.adv_scan_rows():
-            if row["key"] in visited or row["remark"]:
+            if row["key"] in visited:
                 continue
             if clue_only and not self.row_clue_available(row):
                 continue
-            return row
+            target = self.remark_target(row, add_text, update_text)
+            if target:
+                return row, target
         return None
+
+    @staticmethod
+    def remark_target(row, add_text="", update_text=""):
+        """按两条逻辑给出该好友的目标备注；返回空串表示这位好友跳过。"""
+        current = (row.get("remark_text") or "").strip()
+        if not row.get("remark"):
+            return add_text
+        if current and current in (add_text, update_text):
+            return ""
+        return update_text
 
     def row_clue_available(self, row):
         """行内是否带「可情报交流」标记（MaaEnd ClueExchangeAvailable）。"""
@@ -170,7 +208,7 @@ class BatchRemarkFriendsTask(FriendVisitAdvancedMixin, Common):
         return False
 
     def input_remark_text(self, remark):
-        """清空备注输入框并粘贴新文本（剪贴板粘贴，支持中文）。"""
+        """清空备注输入框并粘贴新文本（剪贴板粘贴，ASCII 与中文都可用）。"""
         import pyautogui
         import pyperclip
 

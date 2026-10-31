@@ -123,6 +123,8 @@ TEXT_FRIEND_NAME = re.compile(r"#")
 ROW_KEY_PATTERN = re.compile(r"(?:[（(])?([^（（）)]*#\d+)")
 #: 备注标记：好友名里出现括号即视为已有备注
 REMARK_PATTERN = re.compile(r"[（(]")
+#: 备注文本：取括号内的内容，列表格式为「昵称#编号（备注）」
+REMARK_TEXT_PATTERN = re.compile(r"[（(]([^（）()]*)[）)]")
 #: 名单分隔符
 NAME_SPLIT_PATTERN = re.compile(r"[,，;；、\s]+")
 
@@ -337,11 +339,15 @@ class FriendVisitAdvancedMixin:
             key = self.adv_row_key(text)
             if not key:
                 continue
+            remark_matches = REMARK_TEXT_PATTERN.findall(text)
             rows.append(
                 {
                     "text": text,
                     "key": key,
                     "remark": bool(REMARK_PATTERN.search(text)),
+                    # 括号里的备注文本（取最后一组，列表格式为「昵称#编号（备注）」）；
+                    # 没有备注时为空串，供需要比对备注内容的任务使用。
+                    "remark_text": remark_matches[-1].strip() if remark_matches else "",
                     "enter": button,
                     "name_box": name_box,
                 }
