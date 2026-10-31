@@ -153,6 +153,38 @@ class TestRunGuards(unittest.TestCase):
         self.assertEqual(calls, [])
 
 
+class TestDiagnosisMode(unittest.TestCase):
+    """自检模式只采图，不走正常写备注流程。"""
+
+    def test_diagnose_switch_skips_normal_flow(self):
+        task = _RemarkHarness([_row("甲#1")], config={BatchRemarkFriendsTask.CFG_DIAGNOSE: True})
+        _silent(task)
+        calls = []
+        task.run_diagnosis = lambda: calls.append("diagnosis")
+        task.adv_enter_friend_list = lambda: calls.append("normal") or True
+        BatchRemarkFriendsTask.run.__wrapped__(task)
+        self.assertEqual(calls, ["diagnosis"])
+
+    def test_dump_ocr_logs_name_and_position(self):
+        task = _RemarkHarness([])
+        infos, warnings = [], []
+        task.log_info = lambda message, *a, **k: infos.append(message)
+        task.log_warning = lambda message, *a, **k: warnings.append(message)
+        task.ocr = lambda **kwargs: [Box(10, 20, 30, 15, 0.92, "备注")]
+        task._dump_ocr("区域", Box(0, 0, 100, 100))
+        self.assertTrue(any("备注" in message and "(10,20,30,15)" in message for message in infos))
+        self.assertEqual(warnings, [])
+
+    def test_dump_ocr_reports_empty_region(self):
+        task = _RemarkHarness([])
+        warnings = []
+        task.log_info = lambda message, *a, **k: None
+        task.log_warning = lambda message, *a, **k: warnings.append(message)
+        task.ocr = lambda **kwargs: []
+        task._dump_ocr("区域", Box(0, 0, 100, 100))
+        self.assertTrue(any("没有识别到文字" in message for message in warnings))
+
+
 class TestConfigMigration(unittest.TestCase):
     """旧的单一「备注内容」要迁移到新的 A，且不能覆盖已有的新值。"""
 
