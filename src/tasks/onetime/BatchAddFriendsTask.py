@@ -19,11 +19,15 @@
 """
 
 import os
+import time
 
 import cv2
 from qfluentwidgets import FluentIcon
 
 from src.tasks.mixin.common import Common
+
+#: 识别失败时保存现场截图的目录（不进 screenshots/，那个目录每次启动会被清空）
+DIAGNOSTIC_DIR = "diagnostics/batch_add_friends"
 
 #: ROI 与模板的标定基准分辨率
 BASE_WIDTH = 1280
@@ -35,17 +39,23 @@ WORLD_MENU_ROI = (1080, 0, 200, 200)
 #: 菜单总列表（MaaEnd 原值 [-400,0,400,720]，右锚 → 880），里面有「好友」项
 MENU_LIST_ROI = (880, 0, 400, 720)
 #: 陌生人列表右侧区域，每个条目「添加好友」按钮所在列
-LIST_ROI = (1122, 102, 157, 570)
+LIST_ROI = (1100, 100, 180, 575)
 #: 「换一批」按钮
-CHANGE_BATCH_ROI = (1151, 648, 55, 26)
+CHANGE_BATCH_ROI = (1080, 660, 160, 50)
 #: 「好友列表已满」提示条
 FRIEND_FULL_ROI = (481, 108, 304, 29)
 #: 添加好友页左上角标题
-ADD_PAGE_TITLE_ROI = (0, 0, 200, 60)
+ADD_PAGE_TITLE_ROI = (0, 0, 320, 70)
+#: 标题兜底区：分辨率/UI 缩放变化时标题会漂移，放宽到左上角更大的范围再找一次
+ADD_PAGE_TITLE_WIDE_ROI = (0, 0, 640, 140)
 #: 好友列表页左上角识别区（与 FriendVisitAdvanced 一致，用 OnFriendList.png 判定）
 ON_FRIEND_LIST_ROI = (0, 0, 191, 136)
 #: 好友页面顶部标签行，里面有「添加好友」标签（与 FriendVisitAdvanced 使用同一行）
 ADD_TAB_ROI = (350, 0, 620, 80)
+#: 顶部标签行里「+」标签被选中时的位置（模板判定，语言无关）
+ADD_TAB_SELECTED_ROI = (620, 0, 160, 100)
+#: 右下角「換一批 / 换一批」按钮的位置（模板判定，语言无关）
+CHANGE_BATCH_BUTTON_ROI = (1000, 630, 270, 85)
 #: 陌生人列表区域，用于判断是否已经滑到底
 LIST_REGION_ROI = (46, 114, 1052, 498)
 
@@ -55,6 +65,10 @@ TEMPLATE_ROOT = os.path.join("assets", "templates")
 WORLD_MENU_TEMPLATES = ("scene_manager/WorldMenu.png",)
 #: 已在好友列表页的判定模板（MaaEnd 同款，已验证可靠）
 ON_FRIEND_LIST_TEMPLATE = "friend_visit/OnFriendList.png"
+#: 添加好友页判定模板：选中的「+」标签（黄色高亮，语言无关）
+ADD_TAB_SELECTED_TEMPLATE = "batch_add_friends/AddTabSelected.png"
+#: 添加好友页判定模板：右下角「換一批」按钮（语言无关）
+CHANGE_BATCH_TEMPLATE = "batch_add_friends/ChangeBatchButton.png"
 #: 模板匹配阈值
 TEMPLATE_THRESHOLD = 0.8
 #: 单批内最多下滑几次；到底后不再滑
@@ -104,8 +118,20 @@ class BatchAddFriendsTask(Common):
         if self.on_friend_page() and self.enter_friend_add_page(allow_ensure_main=False):
             self.add_strangers()
             return
-        # 前面的保守尝试都失败：说明不在好友界面附近，退回大世界按完整流程重走一遍。
-        self.ensure_main(time_out=180)
+        # 前面都失败：可能只是画面还在切换（进页面有转场/加载），先等一帧重新判一次，
+        # 确实不在好友界面附近才退回大世界，避免把用户手动停留的页面退出去。
+        self.wait_ui_stable(stable_time=0.5, max_wait=3, refresh_interval=0.3)
+        self.sleep(1.0)
+        if self.on_add_page():
+            self.log_info(self.tr("检测到已在「添加好友」页面，直接进入添加流程"))
+            self.add_strangers()
+            return
+        if self.on_friend_page() and self.enter_friend_add_page(allow_ensure_main=False):
+            self.add_strangers()
+            return
+        # 都认不出来：先存现场截图并打印关键区域 OCR（便于定位），再退回大世界。
+        self.dump_detection_state("add_page_not_recognized")
+        self.ensure_main(time_out=60)
         if not self.enter_friend_add_page(allow_ensure_main=True):
             self.log_error(self.tr("未能进入「好友 → 添加好友」页面，已停止"))
             return
@@ -160,8 +186,12 @@ class BatchAddFriendsTask(Common):
         """粗略判断当前是否停在好友相关界面（好友列表 / 添加好友等子页）。
 
         命中说明用户已经手动进到了好友界面，此时不应再调用 ``ensure_main`` 退出去。
+        好友列表模板偶发不命中（缩放/HDR/画面切换），所以顶部标签行能 OCR 到
+        「添加好友」时也算在好友界面里。
         """
-        return self.on_friend_list()
+        if self.on_friend_list():
+            return True
+        return self.find_add_tab() is not None
 
     def on_friend_list(self):
         """是否已在好友列表页：用 MaaEnd 同款 ``OnFriendList.png`` 判定。"""
@@ -187,9 +217,57 @@ class BatchAddFriendsTask(Common):
         return True
 
     def on_add_page(self):
-        return bool(
-            self.ocr(box=self._roi(ADD_PAGE_TITLE_ROI), match=self.lang.friend_mixin.friends_add_title, threshold=0.7)
-        )
+        """是否已在「添加好友」页。
+
+        先看两个**语言无关**的模板（最可靠）：
+        1. 顶部被选中的「+」标签（黄色高亮）；
+        2. 右下角「換一批 / 换一批」按钮——它只出现在陌生人推荐列表里。
+        再退回 OCR：标题（左上角两档范围）与右侧列表里的「添加好友」按钮。
+        """
+        if self.find_template(ADD_TAB_SELECTED_ROI, (ADD_TAB_SELECTED_TEMPLATE,)) is not None:
+            return True
+        if self.find_template(CHANGE_BATCH_BUTTON_ROI, (CHANGE_BATCH_TEMPLATE,)) is not None:
+            return True
+
+        title = self.lang.friend_mixin.friends_add_title
+        if self.ocr(box=self._roi(ADD_PAGE_TITLE_ROI), match=title, threshold=0.7):
+            return True
+        if self.ocr(box=self._roi(ADD_PAGE_TITLE_WIDE_ROI), match=title, threshold=0.7):
+            return True
+        if self.ocr(box=self._roi(CHANGE_BATCH_ROI), match=self.lang.friend_mixin.change_batch, threshold=0.6):
+            return True
+        # 右侧列表里出现「添加好友」按钮 = 一定在陌生人推荐列表（添加页）上
+        return self.find_add_button() is not None
+
+    def dump_detection_state(self, tag):
+        """识别失败时保存现场截图并打印关键区域的 OCR 结果，便于定位。"""
+        try:
+            os.makedirs(DIAGNOSTIC_DIR, exist_ok=True)
+            path = os.path.join(DIAGNOSTIC_DIR, f"{time.strftime('%m%d_%H%M%S')}_{tag}.png")
+            cv2.imwrite(path, self.frame)
+            self.log_warning(f"已保存现场截图：{path}")
+        except Exception as exc:
+            self.log_warning(f"保存现场截图失败：{exc}")
+        for name, roi in (
+            ("标题区", ADD_PAGE_TITLE_ROI),
+            ("换一批区", CHANGE_BATCH_ROI),
+            ("好友按钮列", LIST_ROI),
+        ):
+            try:
+                boxes = self.ocr(box=self._roi(roi), log=True)
+            except Exception:
+                continue
+            self.log_warning(f"{name} 识别到：{[box.name for box in boxes]}")
+        for name, roi, template in (
+            ("「+」标签", ADD_TAB_SELECTED_ROI, ADD_TAB_SELECTED_TEMPLATE),
+            ("「换一批」按钮", CHANGE_BATCH_BUTTON_ROI, CHANGE_BATCH_TEMPLATE),
+        ):
+            try:
+                hit = self.find_template(roi, (template,))
+            except Exception as exc:
+                self.log_warning(f"{name} 模板匹配异常：{exc}")
+                continue
+            self.log_warning(f"{name} 模板命中：{hit}")
 
     def find_friend_menu_item(self):
         results = self.ocr(box=self._roi(MENU_LIST_ROI), match=self.lang.friend_mixin.menu_friend, threshold=0.7)
@@ -258,11 +336,17 @@ class BatchAddFriendsTask(Common):
 
     def change_batch(self):
         results = self.ocr(box=self._roi(CHANGE_BATCH_ROI), match=self.lang.friend_mixin.change_batch, threshold=0.7)
-        if not results:
-            return False
-        self.log_info(self.tr("点击「换一批」"))
-        self.click_box(results[0], after_sleep=0)
-        return True
+        if results:
+            self.log_info(self.tr("点击「换一批」"))
+            self.click_box(results[0], after_sleep=0)
+            return True
+        # OCR 认不到（繁体文案 / 缩放偏差）时，用模板定位同一个按钮
+        hit = self.find_template(CHANGE_BATCH_BUTTON_ROI, (CHANGE_BATCH_TEMPLATE,))
+        if hit is not None:
+            self.log_info(self.tr("点击「换一批」"))
+            self.click(hit[0], hit[1], after_sleep=0)
+            return True
+        return False
 
     def scroll_list(self):
         """滚动陌生人列表：鼠标滚轮比拖拽可靠。"""

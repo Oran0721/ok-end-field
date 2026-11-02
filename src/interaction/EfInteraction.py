@@ -199,14 +199,21 @@ class EfInteraction(PostMessageInteraction):
         if str(key).lower() in ("esc", "escape") and not foreground:
             self._esc_hwnd = self._game_hwnd()
             vk_code = win32con.VK_ESCAPE
-            win32gui.SendMessage(self._esc_hwnd, win32con.WM_ACTIVATE, win32con.WA_ACTIVE, 0)
-            win32gui.PostMessage(
-                self._esc_hwnd,
-                win32con.WM_KEYDOWN,
-                vk_code,
-                self.make_lparam(vk_code, is_up=False),
-            )
-            return True
+            try:
+                win32gui.SendMessage(self._esc_hwnd, win32con.WM_ACTIVATE, win32con.WA_ACTIVE, 0)
+                win32gui.PostMessage(
+                    self._esc_hwnd,
+                    win32con.WM_KEYDOWN,
+                    vk_code,
+                    self.make_lparam(vk_code, is_up=False),
+                )
+                return True
+            except Exception as exc:
+                # 游戏以管理员权限运行、或窗口在更高完整性级别时，后台投递会被拒绝
+                # （pywintypes.error 5 拒绝访问）。此时清掉后台句柄，退回下面的
+                # 「激活窗口 + 真实按键」路径，而不是让整个任务崩掉。
+                logger.warning(f"ESC 后台投递失败，改用前台按键: {exc}")
+                self._esc_hwnd = 0
         if activate:
             hwnd = self._game_hwnd()
             fg_before = win32gui.GetForegroundWindow()
@@ -232,17 +239,22 @@ class EfInteraction(PostMessageInteraction):
 
     def send_key_up(self, key, foreground=False):
         key_lower = str(key).lower()
-        if key_lower in ("esc", "escape") and not foreground:
-            hwnd = self._esc_hwnd or self._game_hwnd()
+        if key_lower in ("esc", "escape") and not foreground and self._esc_hwnd:
+            hwnd = self._esc_hwnd
             vk_code = win32con.VK_ESCAPE
-            win32gui.PostMessage(
-                hwnd,
-                win32con.WM_KEYUP,
-                vk_code,
-                self.make_lparam(vk_code, is_up=True),
-            )
-            self._esc_hwnd = 0
-            return
+            try:
+                win32gui.PostMessage(
+                    hwnd,
+                    win32con.WM_KEYUP,
+                    vk_code,
+                    self.make_lparam(vk_code, is_up=True),
+                )
+                self._esc_hwnd = 0
+                return
+            except Exception as exc:
+                # 与 send_key_down 对应：后台释放同样可能被拒，退回真实按键释放。
+                logger.warning(f"ESC 后台释放失败，改用前台按键: {exc}")
+                self._esc_hwnd = 0
         # 配对保护：仅释放实际按下过的按键，避免向原前台应用发送未配对释放
         norm = self._normalize_key(key)
         if self._pressed_keys.get(norm, 0) <= 0:

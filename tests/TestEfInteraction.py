@@ -65,6 +65,27 @@ class TestEfInteraction(unittest.TestCase):
         )
         self.assertEqual(interaction._esc_hwnd, 0)
 
+    @patch("src.interaction.EfInteraction.time.sleep")
+    @patch("src.interaction.EfInteraction.active_and_send_mouse_delta")
+    @patch("src.interaction.EfInteraction.win32gui")
+    def test_esc_falls_back_to_foreground_when_post_message_denied(self, win32gui, activate, sleep):
+        """游戏以管理员权限运行时后台投递会被拒（错误 5），此时应退回前台按键而不是崩掉。"""
+        interaction = EfInteraction.__new__(EfInteraction)
+        interaction._last_key_log_times = {}
+        interaction.keyboard = MagicMock()
+        interaction._game_hwnd = MagicMock(return_value=200)
+        interaction._esc_hwnd = 0
+        interaction._pressed_keys = {}
+        interaction.make_lparam = MagicMock(return_value=11)
+        win32gui.GetForegroundWindow.return_value = 200
+        win32gui.PostMessage.side_effect = Exception("(5, 'PostMessage', '拒绝访问。')")
+
+        interaction.send_key_down("esc")
+
+        activate.assert_called_once_with(200, only_activate=True)
+        interaction.keyboard.press.assert_called_once()
+        self.assertEqual(interaction._esc_hwnd, 0)
+
     @patch("src.interaction.EfInteraction.active_and_send_mouse_delta")
     @patch("src.interaction.EfInteraction.GetCursorPos", return_value=(10, 20))
     @patch("src.interaction.EfInteraction.win32gui")
