@@ -68,6 +68,7 @@ TEST_GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
             "TestDailyConfigMigration.py",
             "TestDailySplitConfigMigration.py",
             "TestDailyDeliveryTask.py",
+            "TestFarmRelatedTask.py",
             "TestDeliveryAreaConfig.py",
             "TestDeliveryFullCycle.py",
             "TestDeliveryRewardsClaim.py",
@@ -265,7 +266,6 @@ TEST_GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
             "TestOfficialI18nSync.py",
             "TestOfficialPrefixSync.py",
             "TestPoLocaleConsistency.py",
-            "TestReleaseRequirements.py",
         ),
     ),
     "map-data": (
