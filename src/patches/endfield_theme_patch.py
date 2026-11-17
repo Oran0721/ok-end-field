@@ -71,6 +71,8 @@ def _widget_scope_override_qss(dark: bool) -> str:
     text_sub = colors["muted"]
     accent, accent_ink = colors["accent"], colors["on_accent"]
     signal, on_signal = colors["signal"], colors["on_signal"]
+    # 字体颜色取按钮底色相对颜色
+    status_ink = colors["on_go"] if dark else text_main
     return f"""
 Card, EmptyCard {{
     background: transparent !important;
@@ -142,6 +144,10 @@ QLabel#workspaceEyebrow, QLabel#bannerCode, QLabel#drawerEyebrow, QLabel#checkpo
 }}
 QLabel#workspaceEyebrow, QLabel#bannerCode, QLabel#drawerEyebrow {{
     color: {text_sub}; font-size: 11px; font-weight: 600;
+}}
+/* 实时任务状态条：修复白底白字按钮 */
+StatusBar QLabel#titleLabel {{
+    color: {status_ink} !important;
 }}
 PushButton, PrimaryPushButton, ToolButton, ComboBox, LineEdit, SpinBox, DoubleSpinBox {{
     border-radius: 0px;
@@ -574,6 +580,7 @@ NATIVE_TAB_KEYS = {
     "EndfieldCombatTab": "自动战斗",
     "StartTab": "截图方式",
     "TriggerTaskTab": "大世界",
+    "OneTimeTaskTab": "任务",
     "DebugTab": "调试",
     "RunCodeTab": "运行代码",
     "EditTaskTab": "脚本",
@@ -625,7 +632,7 @@ def route_endfield_tabs(
             code = "DAILY"
         elif key in ENDFIELD_COMBAT_TAB_ORDER:
             code = "COMBAT"
-        # 其余归为系统与环境 (截图方式, 全局配置, 账号配置, 通知, 设置, 关于)
+        # 其余归为系统与环境 (截图方式, 全局配置, 账号配置, 任务, 测试, 通知, 设置, 关于)
         else:
             code = "ENVIRONMENT"
         routed[code].append((key, label, item["icon"], widget))
@@ -661,6 +668,7 @@ def reorganize_tasks_architecture(executor: Any) -> None:
         "MatrixCleanTask": "其他",
         "DeliverySendTask": "其他",
         "RegionalBuildTask": "其他",
+        "EnvironmentMonitoringPhotoTask": "其他",
         "CraftWeaponTask": "其他",
         "WarehouseTransferTask": "收尾",
         # 清理基质的独立单次运行入口：与一条龙勾选行分属两个页签
@@ -1391,9 +1399,15 @@ def patch_config_row_background() -> None:
     WA_StyledBackground；否则设置页“基本设置”展开后每行都看不出分隔。
     """
     try:
+        from ok import og  # type: ignore
+        from ok.ui.qt.common.design_system import DesignToken  # type: ignore
         from ok.ui.qt.settings.GlobalConfigTab import GlobalConfigTab
         from ok.ui.qt.tasks.LabelAndMultiSelection import LabelAndMultiSelection
         from ok.ui.qt.tasks.LabelAndWidget import LabelAndWidget  # type: ignore
+        from ok.ui.qt.tasks.ModifyListDialog import ModifyListDialog
+        from ok.ui.qt.tasks.ModifyListItem import ModifyListItem
+
+        from src.core.sequence_parser import parse_sequence_list
 
         orig_init = LabelAndWidget.__init__
         if getattr(orig_init, "_endfield_patched", False):
@@ -1428,6 +1442,42 @@ def patch_config_row_background() -> None:
         LabelAndWidget.add_layout = _add_layout
         _patched_label_init._endfield_patched = True  # type: ignore
         LabelAndWidget.__init__ = _patched_label_init
+
+        def _list_update_value(self: Any) -> None:
+            """列表行按项展示；逗号规则拆分，超宽文本可换行。"""
+            # 原生实现在总字数不超过 30 时连成一行；单行文字的最小宽度会撑破配置抽屉，右侧控件被裁掉
+            items = self.config.get(self.key)
+            if self.options_available is not None:
+                items = [og.app.tr(item) for item in items]
+            else:
+                # 自由文本列表按文档约定以逗号分隔规则（如购物白名单），一项一行显示
+                items = parse_sequence_list(items)
+            # QLabel 只在词边界换行；超过控件宽度的连续文本插入零宽断点，避免被裁掉
+            metrics = self.list_text.fontMetrics()
+            items = [
+                "\u200b".join(item) if metrics.horizontalAdvance(item) > DesignToken.CONTROL_MAX_WIDTH else item
+                for item in items
+            ]
+            self.list_text.setWordWrap(True)
+            self.list_text.setMaximumWidth(DesignToken.CONTROL_MAX_WIDTH)
+            self.list_text.setText("\n".join(items))
+
+        ModifyListItem.update_value = _list_update_value
+
+        original_list_confirm = ModifyListDialog.confirm
+
+        def _list_confirm(self: Any) -> None:
+            """确认时把逗号串规范为独立列表项；取消路径不改写配置。"""
+            # 只在确认时把逗号串规范为独立项；取消路径原样返回，不改写配置
+            if self.options_available is None:
+                items = [self.list_widget.item(i).text() for i in range(self.list_widget.count())]
+                normalized = parse_sequence_list(items)
+                if normalized != items:
+                    self.list_widget.clear()
+                    self.list_widget.addItems(normalized)
+            original_list_confirm(self)
+
+        ModifyListDialog.confirm = _list_confirm
 
         original_multi_init = LabelAndMultiSelection.__init__
 

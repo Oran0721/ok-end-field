@@ -6,6 +6,7 @@ from enum import Enum
 import cv2
 import numpy as np
 from ok import Box
+from ok.util.color import calculate_color_percentage
 
 from src.config import config as app_config
 from src.core.global_config_store import KEY_CONFIG_NAME, get_global_config
@@ -958,13 +959,14 @@ class RuntimeMixin:
             last_frame = current_frame
             self.sleep(refresh_interval)
 
-    def info_set(self, key, value):
+    def info_set(self, key, value, *, log=True):
         """
         写入运行时信息，并自动追加当前账号后缀。
 
         Args:
             key: 信息键名。
             value: 信息值。
+            log: 高频状态可仅更新界面，由调用方另行汇总日志。
 
         Returns:
             Any: 基类 info_set 的返回值。
@@ -976,7 +978,9 @@ class RuntimeMixin:
         if value is not None:
             value = str(value).replace("⭐", "")
 
-        return super().info_set(key, value)
+        if log:
+            return super().info_set(key, value)
+        self.info[key] = value
 
     def _account_key_config(self) -> dict:
         """全局键位配置叠加当前账号覆盖后的有效键位表（无账号上下文时为全局原值）。"""
@@ -1354,6 +1358,16 @@ class RuntimeMixin:
             )
         )
 
+    def find_color(self, color, box, threshold=0.8, frame=None, *, inclusive=False):
+        """检查单帧颜色占比；inclusive 为真时允许占比等于阈值。"""
+        if frame is None:
+            if self.frame is None:
+                return False
+            percentage = self.calculate_color_percentage(color, box)
+        else:
+            percentage = calculate_color_percentage(frame, color, self.get_box_by_name(box))
+        return percentage >= threshold if inclusive else percentage > threshold
+
     def wait_color(
         self,
         color,
@@ -1382,9 +1396,7 @@ class RuntimeMixin:
         """
 
         def matches():
-            if self.frame is None:
-                return None
-            return box if self.calculate_color_percentage(color, box) >= threshold else None
+            return box if self.find_color(color, box, threshold=threshold, inclusive=True) else None
 
         return self.wait_until(
             matches,

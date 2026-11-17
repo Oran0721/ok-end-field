@@ -368,6 +368,67 @@ class DeliveryTaskModule(_LangModuleBaseT):
     """交货"""
 
 
+class EnvironmentMonitoringModule(_LangModuleBaseT):
+    """environment_monitoring — OCR 语言节点（值取自 zh_CN）"""
+
+    pool_lotus: str
+    """小池荷"""
+
+    cloudrest_eco_site: str
+    """栖云生态点"""
+
+    bamboo_water_chimes: str
+    """水竹铃"""
+
+    ecology_near_the_field_logistics_depot: re.Pattern[str]
+    """储备站"""
+
+    xiranite_nexus: str
+    """枢壤仪"""
+
+    mini_shellbeast: str
+    """小壳兽"""
+
+    collapsed_tianshi_pillar: str
+    """倒塌的天师桩"""
+
+    eternal_sunset: str
+    """栖霞驻影"""
+
+    annular_waterfall: str
+    """环形瀑布"""
+
+    pier_waterwheel: str
+    """码头水车"""
+
+    feranmut_heart: str
+    """巨兽心脏"""
+
+    observant_fowlbeast: str
+    """东张西望"""
+
+    glowing_lankybeast: str
+    """肚子鼓气后发光的吐虫长股兽"""
+
+    withered_branches: str
+    """枯枝"""
+
+    water_lantern_bug: str
+    """水灯虫"""
+
+    peach_tree: str
+    """桃树"""
+
+    thillu: str
+    """表象"""
+
+    vigorous_cistern_slug: str
+    """充满活力的蓄水源石虫"""
+
+    cistern_originium_slugs: str
+    """蓄水源石虫"""
+
+
 class FriendMixinModule(_LangModuleBaseT):
     """friend_mixin — OCR 语言节点（值取自 zh_CN）"""
 
@@ -803,6 +864,7 @@ class _LangAccessorTyped:
     daily_shop_mixin: DailyShopMixinModule
     daily_trade_mixin: DailyTradeMixinModule
     DeliveryTask: DeliveryTaskModule
+    environment_monitoring: EnvironmentMonitoringModule
     friend_mixin: FriendMixinModule
     game_flow_mixin: GameFlowMixinModule
     liaison_mixin: LiaisonMixinModule

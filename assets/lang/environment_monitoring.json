@@ -1,0 +1,206 @@
+{
+  "pool_lotus": {
+    "zh_CN": {
+      "string": "小池荷"
+    },
+    "zh_TW": {
+      "string": "小池荷"
+    },
+    "en_US": {
+      "string": "Pool Lotus"
+    },
+    "ja_JP": {
+      "string": "池の蓮"
+    },
+    "ko_KR": {
+      "string": "작은 연못의 연꽃"
+    }
+  },
+  "cloudrest_eco_site": {
+    "zh_CN": {
+      "string": "栖云生态点"
+    },
+    "zh_TW": {
+      "string": "棲雲生態點"
+    },
+    "en_US": {
+      "string": "Cloudrest Eco-Site"
+    },
+    "ja_JP": {
+      "string": "栖雲生態スポット"
+    },
+    "ko_KR": {
+      "string": "서운 생태 지점"
+    }
+  },
+  "bamboo_water_chimes": {
+    "zh_CN": {
+      "string": "水竹铃"
+    },
+    "zh_TW": {
+      "string": "水竹鈴"
+    },
+    "en_US": {
+      "string": "Bamboo Water Chimes"
+    },
+    "ja_JP": {
+      "string": "水竹鈴"
+    },
+    "ko_KR": {
+      "string": "수죽령"
+    }
+  },
+  "ecology_near_the_field_logistics_depot": {
+    "zh_CN": {
+      "pattern": "储备站"
+    },
+    "zh_TW": {
+      "pattern": "儲備站"
+    },
+    "en_US": {
+      "pattern": "fieldlogisticsdepot"
+    },
+    "ja_JP": {
+      "pattern": "備蓄施設"
+    },
+    "ko_KR": {
+      "pattern": "보급소"
+    }
+  },
+  "xiranite_nexus": {
+    "zh_CN": {"string": "枢壤仪"},
+    "zh_TW": {"string": "樞壤儀"},
+    "en_US": {"string": "Xiranite Nexus"},
+    "ja_JP": {"string": "枢壌儀"},
+    "ko_KR": {"string": "중추 식양 장치"},
+    "es_ES": {"string": "Nexus de Xiranita"}
+  },
+  "mini_shellbeast": {
+    "zh_CN": {"string": "小壳兽"},
+    "zh_TW": {"string": "小殼獸"},
+    "en_US": {"string": "Mini Shellbeast"},
+    "ja_JP": {"string": "小さな甲獣"},
+    "ko_KR": {"string": "작은 셸비스트"},
+    "es_ES": {"string": "Minibestia acorazada"}
+  },
+  "collapsed_tianshi_pillar": {
+    "zh_CN": {"string": "倒塌的天师桩"},
+    "zh_TW": {"string": "倒塌的天師樁"},
+    "en_US": {"string": "Collapsed Tianshi Pillar"},
+    "ja_JP": {"string": "倒れた天師杭"},
+    "ko_KR": {"string": "무너진 천사장"},
+    "es_ES": {"string": "Pilar de Tianshi colapsado"}
+  },
+  "eternal_sunset": {
+    "zh_CN": {
+      "string": "栖霞驻影"
+    },
+    "zh_TW": {
+      "string": "棲霞駐影"
+    },
+    "en_US": {
+      "string": "Eternal Sunset"
+    },
+    "ja_JP": {
+      "string": "棲霞留影"
+    },
+    "ko_KR": {
+      "string": "노을의 그림자"
+    },
+    "es_ES": {
+      "string": "Puesta de sol eterna"
+    }
+  },
+  "annular_waterfall": {
+    "zh_CN": {"string": "环形瀑布"},
+    "zh_TW": {"string": "環形瀑布"},
+    "en_US": {"string": "Annular Waterfall"},
+    "ja_JP": {"string": "環状滝"},
+    "ko_KR": {"string": "원형 폭포"}
+  },
+  "pier_waterwheel": {
+    "zh_CN": {"string": "码头水车"},
+    "zh_TW": {"string": "碼頭水車"},
+    "en_US": {"string": "Pier Waterwheel"},
+    "ja_JP": {"string": "渡し場の水車"},
+    "ko_KR": {"string": "부두 물레방아"}
+  },
+  "feranmut_heart": {
+    "zh_CN": {"string": "巨兽心脏"},
+    "zh_TW": {"string": "巨獸心臟"},
+    "en_US": {"string": "Feranmut Heart"},
+    "ja_JP": {"string": "巨獣の心臓"},
+    "ko_KR": {"string": "베헤모스의 심장"}
+  },
+  "observant_fowlbeast": {
+    "zh_CN": {"string": "东张西望"},
+    "zh_TW": {"string": "東張西望"},
+    "en_US": {"string": "Observant"},
+    "ja_JP": {"string": "キョロキョロ"},
+    "ko_KR": {"string": "두리번거리는"}
+  },
+  "glowing_lankybeast": {
+    "zh_CN": {"string": "肚子鼓气后发光的吐虫长股兽"},
+    "zh_TW": {"string": "肚子鼓氣後發光的吐蟲長股獸"},
+    "en_US": {"string": "Inflated and Glowing Bugspitting Lankybeast"},
+    "ja_JP": {"string": "腹が膨らんで光る虫吐き長脚獣"},
+    "ko_KR": {"string": "배를 부풀려 빛을 내는 버그스피팅 랭키비스트"},
+    "es_ES": {"string": "Bestia larguirucha escupebichos inflada y brillante"}
+  },
+  "withered_branches": {
+    "zh_CN": {"string": "枯枝"},
+    "zh_TW": {"string": "枯枝"},
+    "en_US": {"string": "Withered Branches"},
+    "ja_JP": {"string": "枯れ枝"},
+    "ko_KR": {"string": "마른 가지"},
+    "es_ES": {"string": "Ramas marchitas"}
+  },
+  "water_lantern_bug": {
+    "zh_CN": {"string": "水灯虫"},
+    "zh_TW": {"string": "水燈蟲"},
+    "en_US": {"string": "Waterlamp"},
+    "ja_JP": {"string": "水灯虫"},
+    "ko_KR": {"string": "수등충"},
+    "es_ES": {"string": "Lámpara de agua"}
+  },
+  "peach_tree": {
+    "zh_CN": {"string": "桃树"},
+    "zh_TW": {"string": "桃樹"},
+    "en_US": {"string": "Peach Tree"},
+    "ja_JP": {"string": "桃の木"},
+    "ko_KR": {"string": "복숭아나무"}
+  },
+  "thillu": {
+    "zh_CN": {"string": "表象"},
+    "zh_TW": {"string": "表象"},
+    "en_US": {"string": "Æthillu"},
+    "ja_JP": {"string": "イーサルー"},
+    "ko_KR": {"string": "잔영"},
+    "es_ES": {"string": "Éthillu"}
+  },
+  "vigorous_cistern_slug": {
+    "zh_CN": {"string": "充满活力的蓄水源石虫"},
+    "zh_TW": {"string": "充滿活力的蓄水源石蟲"},
+    "en_US": {"string": "Vigorous Cistern Originium Slug"},
+    "ja_JP": {"string": "活発になっている貯水オリジムシ"},
+    "ko_KR": {"string": "활기찬 저수 원석충"},
+    "es_ES": {"string": "Babosa de Originio de cisterna vigorosa"}
+  },
+  "cistern_originium_slugs": {
+    "zh_CN": {
+      "string": "蓄水源石虫"
+    },
+    "zh_TW": {
+      "string": "蓄水源石蟲"
+    },
+    "en_US": {
+      "string": "Cistern Originium Slugs"
+    },
+    "ja_JP": {
+      "string": "貯水オリジムシ"
+    },
+    "ko_KR": {
+      "string": "저수 원석충"
+    }
+  }
+}
