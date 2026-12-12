@@ -116,7 +116,7 @@ jobs:
           # 准备最小内联环境：只需 ok-script/pyappify 本体（依赖链为纯标准库），
           # 避免 uv run 同步项目全量依赖（PySide6/opencv 等数百 MB）
           uv venv .venv
-          uv pip install --python .venv --no-deps ok-script==2.0.22 pyappify==1.0.13
+          uv pip install --python .venv --no-deps ok-script==3.0.18 pyappify==1.0.23
 
       - name: inline_ok_requirements #把ok-script加入源码, 从requirements.txt中删除以提高升级更新速度
         env:
@@ -326,7 +326,8 @@ jobs:
           }
 
           Remove-Item -LiteralPath (Join-Path $navPath ".git") -Recurse -Force -ErrorAction SilentlyContinue
-          Set-Content -LiteralPath (Join-Path $navPath ".gitattributes") -Value "* -filter -diff -merge" -Encoding ascii
+          # 清单按原始字节校验 SHA-256，更新仓库检出时也必须禁用换行转换。
+          Set-Content -LiteralPath (Join-Path $navPath ".gitattributes") -Value "* -filter -diff -merge -text" -Encoding ascii
           Set-Content -LiteralPath (Join-Path $navPath ".source-commit") -Value $navCommit -NoNewline -Encoding ascii
           Write-Host "Prepared $navPath as ordinary Git files from $navCommit."
 
@@ -341,7 +342,7 @@ jobs:
           # 准备最小内联环境：只需 ok-script/pyappify 本体（依赖链为纯标准库），
           # 避免 uv run 同步项目全量依赖（PySide6/opencv 等数百 MB）
           uv venv .venv
-          uv pip install --python .venv --no-deps ok-script==2.0.22 pyappify==1.0.13
+          uv pip install --python .venv --no-deps ok-script==3.0.18 pyappify==1.0.23
 
       - name: inline_ok_requirements #把ok-script加入源码, 从requirements.txt中删除以提高升级更新速度
         env:
@@ -430,7 +431,7 @@ jobs:
           # 准备最小内联环境：只需 ok-script/pyappify 本体（依赖链为纯标准库），
           # 避免 uv run 同步项目全量依赖（PySide6/opencv 等数百 MB）
           uv venv .venv
-          uv pip install --python .venv --no-deps ok-script==2.0.22 pyappify==1.0.13
+          uv pip install --python .venv --no-deps ok-script==3.0.18 pyappify==1.0.23
 
       - name: inline_ok_requirements #把ok-script加入源码, 从requirements.txt中删除以提高升级更新速度
         env:
@@ -492,14 +493,15 @@ jobs:
           "safe_tag=$safe" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
       - name: Download build artifacts
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           # 与 build job 上传的 safe_tag 名保持一致，避免 tag 含 / 时下载失败
           name: pyappify_dist-${{ steps.tag.outputs.safe_tag }}
           path: pyappify_dist
+          digest-mismatch: warn
 
       - name: Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
           draft: false

@@ -371,6 +371,30 @@ class DeliveryTaskModule(_LangModuleBaseT):
 class EnvironmentMonitoringModule(_LangModuleBaseT):
     """environment_monitoring — OCR 语言节点（值取自 zh_CN）"""
 
+    tree_of_the_old_courtyard: str
+    """旧庭树"""
+
+    plant_observation: str
+    """植物观察点"""
+
+    indoor_crops: str
+    """室内作物"""
+
+    serenity_garden_tianshi_pillar: str
+    """安思园的天师桩"""
+
+    seven_color_scale: str
+    """七彩鳞"""
+
+    hanging_vines: str
+    """垂藤"""
+
+    water_temperature_controller: str
+    """净水温控装置"""
+
+    autumn_gold: str
+    """金秋时"""
+
     pool_lotus: str
     """小池荷"""
 
@@ -410,6 +434,12 @@ class EnvironmentMonitoringModule(_LangModuleBaseT):
     glowing_lankybeast: str
     """肚子鼓气后发光的吐虫长股兽"""
 
+    mysterious_graffiti: str
+    """谜之生物的涂鸦"""
+
+    cleansing_jade: str
+    """漱玉"""
+
     withered_branches: str
     """枯枝"""
 
@@ -424,6 +454,9 @@ class EnvironmentMonitoringModule(_LangModuleBaseT):
 
     vigorous_cistern_slug: str
     """充满活力的蓄水源石虫"""
+
+    ancient_tree: str
+    """古树"""
 
     cistern_originium_slugs: str
     """蓄水源石虫"""
@@ -516,6 +549,13 @@ class TakeDeliveryTaskModule(_LangModuleBaseT):
 
     k_ae8fb114: str
     """运送委托列表"""
+
+
+class WarEchoModule(_LangModuleBaseT):
+    """war_echo — OCR 语言节点（值取自 zh_CN）"""
+
+    activity_name: re.Pattern[str]
+    """战争回响"""
 
 
 class WarehouseTransferTaskModule(_LangModuleBaseT):
@@ -837,6 +877,12 @@ class WorldMapModule(_LangModuleBaseT):
     k_a2eb44e6: re.Pattern[str]
     """跃迁浆体涂片"""
 
+    old_dam: re.Pattern[str]
+    """旧水坝"""
+
+    si_boss: re.Pattern[str]
+    """祀"""
+
 
 class ZipLineMixinModule(_LangModuleBaseT):
     """zip_line_mixin — OCR 语言节点（值取自 zh_CN）"""
@@ -870,6 +916,7 @@ class _LangAccessorTyped:
     liaison_mixin: LiaisonMixinModule
     login_mixin: LoginMixinModule
     TakeDeliveryTask: TakeDeliveryTaskModule
+    war_echo: WarEchoModule
     WarehouseTransferTask: WarehouseTransferTaskModule
     world_map: WorldMapModule
     zip_line_mixin: ZipLineMixinModule

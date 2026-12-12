@@ -1,7 +1,7 @@
 import os
 
 import numpy as np
-from ok.feature.Box import Box
+from ok import Box
 
 from src.core.email_config import email_config_option
 from src.interaction.EfInteraction import EfInteraction
@@ -22,9 +22,8 @@ def blur_area(width, height):
     「设置 → 基础选项」里出现「启用模糊 / 模糊算法 / 模糊间隔」，并用前景叠加窗
     把这块区域盖住；任务识别用的原始帧不受影响。
 
-    只勾「启用模糊」即生效，不需要再开开始页 Debug 卡片里的「Enable Boxes」：
-    ok 框架原本把叠加窗的创建绑在那个调试开关上，``overlay_blur_gate_patch``
-    已把门禁放宽为「调试开关或模糊开启」，窗口内的调试框仍只跟随调试开关。
+    ``ok.util.blur.get_blur_rects`` 既接受单个 ``Box`` 也接受 ``list[Box]``，
+    这里返回列表以便按需遮挡多个固定元素。
     """
     if width <= 0 or height <= 0:
         return []
@@ -67,14 +66,14 @@ def make_bottom_left_black(frame):  # 可选. 某些游戏截图时遮挡UID使�
 
 config = {
     "custom_tasks": True,
+    "plugin": True,
     "debug": False,  # Optional, default: False
     "use_gui": True,  # 目前只支持True
     # 注册到 ok 的“设置”页（可调整 UI 颜色/主题的页面），邮件配置显示在那里。
     "global_configs": [email_config_option],
     "config_folder": "configs",  # 最好不要修改
     "screenshot_processor": make_bottom_left_black,  # 在截图的时候对frame进行修改, 可选
-    # OLED 屏幕保护：在屏幕上盖住 UID 等固定元素，开关在「设置 → 基础选项 → 启用模糊」。
-    "blur_area": blur_area,
+    "blur_area": blur_area,  # 设置 → 基础选项 → 启用模糊
     "gui_icon": "icons/icon.png",  # 窗口图标, 最好不需要修改文件名
     "wait_until_settle_time": 0,  # 调用 wait_until时候, 在第一次满足条件的时候, 会等待再次检测, 以避免某些滑动动画没到预定位置就在动画路径中被检测到
     "ocr": {
@@ -170,7 +169,7 @@ config = {
         ["src.tasks.onetime.CreditShopTask", "CreditShopTask"],
         ["src.tasks.onetime.DailyBattleTask", "DailyBattleTask"],
         ["src.tasks.onetime.DemoBattleTask", "DemoBattleTask"],
-        ["src.tasks.onetime.DailyYingTuoTask", "DailyYingTuoTask"],
+        ["src.tasks.onetime.DailyWarEchoTask", "DailyWarEchoTask"],
         ["src.tasks.onetime.ActivityRewardTask", "ActivityRewardTask"],
         ["src.tasks.onetime.DailyRewardTask", "DailyRewardTask"],
         ["src.tasks.onetime.DailyDeliveryTask", "DailyDeliveryTask"],
@@ -182,7 +181,7 @@ config = {
         ["src.tasks.onetime.DeliveryTask", "DeliveryTask"],
         ["src.tasks.onetime.BattleTask", "BattleTask"],
         ["src.tasks.onetime.DemoDrawTask", "DemoDrawTask"],
-        ["src.tasks.onetime.YingTuoTask", "YingTuoTask"],
+        ["src.tasks.onetime.WarEchoTask", "WarEchoTask"],
         ["src.tasks.onetime.BatchAddFriendsTask", "BatchAddFriendsTask"],
         ["src.tasks.onetime.BatchRemarkFriendsTask", "BatchRemarkFriendsTask"],
         ["src.tasks.onetime.TestStartGame", "TestStartGame"],
@@ -192,6 +191,7 @@ config = {
         ["src.tasks.test.ZipLineScanDebugTask", "ZipLineScanDebugTask"],
         ["src.tasks.test.ZipLineReplayDebugTask", "ZipLineReplayDebugTask"],
         ["src.tasks.test.GatherNavigationTestTask", "GatherNavigationTestTask"],
+        ["src.tasks.test.BattleRewardRescanTestTask", "BattleRewardRescanTestTask"],
         ["src.tasks.test.LiaisonAlignmentTestTask", "LiaisonAlignmentTestTask"],
         ["src.tasks.test.PeriodicScreenshotTask", "PeriodicScreenshotTask"],
         ["src.tasks.test.DiagnosisTask", "DiagnosisTask"],
@@ -206,7 +206,6 @@ config = {
         ["src.tasks.test.TestCircularPulseDetect", "TestCircularPulseDetect"],
         ["src.tasks.test.TeamCompositionDetectTask", "TeamCompositionDetectTask"],
         ["src.tasks.onetime.FarmRelatedTask", "FarmRelatedTask"],
-        ["src.tasks.onetime.BaiQuArenaTask", "BaiQuArenaTask"],
     ],
     "custom_tabs": [
         ["src.gui.GlobalConfigTab", "GlobalConfigTab"],
