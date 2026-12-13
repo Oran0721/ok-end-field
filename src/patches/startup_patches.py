@@ -20,6 +20,7 @@ def install_startup_patches():
     from src.patches.dynamic_config_patch import install_dynamic_config_patch
     from src.patches.endfield_theme_patch import install_endfield_theme_patch
     from src.patches.enemy_direction_recovery_patch import install_enemy_direction_recovery_patch
+    from src.patches.green_screen_mask_patch import install_green_screen_mask_patch
     from src.patches.log_upload_patch import install_log_upload_patch
     from src.patches.no_frame_task_patch import install_no_frame_task_patch
     from src.patches.ocr_text_fix_patch import install_ocr_text_fix_patch
@@ -38,6 +39,7 @@ def install_startup_patches():
 
     install_ok_qt_compat()
     install_wgc_frame_timing()
+    install_green_screen_mask_patch()
     install_no_frame_task_patch()
     install_cascade_dropdown_patch()
     install_capture_backend_autostart_patch()

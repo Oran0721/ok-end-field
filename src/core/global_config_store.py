@@ -47,6 +47,9 @@ from src.interaction.KeyConfig import DEFAULT_COMBAT_KEYS, DEFAULT_COMMON_KEYS, 
 KEY_CONFIG_NAME = "Game Hotkey Config"
 ENSURE_MAIN_ONCE_ACTION_SLEEP_NAME = "Ensure Main Once Action Sleep"
 TOPMOST_ENABLED_KEY = "窗口置顶"
+#: 720P 专用：对 MaaEnd 迁移来的绿幕抠图模板启用掩码匹配。
+#: 只在画面恰好为 1280x720 时生效，其它分辨率行为完全不变。
+GREEN_MASK_720P_KEY = "720P 绿幕模板匹配"
 ZIP_LINE_CONFIG_NAME = "Zip Line Config"
 ZIP_LINE_SCROLL_KEY = "是否启用滚动放大视角"
 ZIP_LINE_TARGET_SELECT_KEY = "滑索目标选择方式"
@@ -146,7 +149,7 @@ battle_config_option = ConfigOption(
 )
 ensure_main_once_action_sleep_option = ConfigOption(
     ENSURE_MAIN_ONCE_ACTION_SLEEP_NAME,
-    {"SingleActionWithDelay": 1.5, TOPMOST_ENABLED_KEY: True},
+    {"SingleActionWithDelay": 1.5, TOPMOST_ENABLED_KEY: True, GREEN_MASK_720P_KEY: True},
     description="基础配置",
     icon=FluentIcon.DATE_TIME,
 )
