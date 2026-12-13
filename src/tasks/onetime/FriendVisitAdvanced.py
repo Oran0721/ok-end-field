@@ -29,12 +29,13 @@ OCR 文案只写简体中文（上游 MaaEnd 的多语种表未移植）。其�
 原拜访分支。
 """
 
+import contextlib
 import os
 import re
 
 import cv2
 import numpy as np
-from ok.feature.Box import Box
+from ok import Box
 
 from src.data.FeatureList import FeatureList as fL
 
@@ -660,7 +661,14 @@ class FriendVisitAdvancedMixin:
         return cache[relative_path]
 
     def adv_match(self, relative_path, box, threshold=THRESHOLD):
-        """在 box 内做模板匹配，返回屏幕坐标 Box 列表（多命中时按行优先）。"""
+        """在 box 内做模板匹配，返回屏幕坐标 Box 列表（多命中时按行优先）。
+
+        720P 下对 MaaEnd 的绿幕抠图模板改走掩码匹配：这类模板图标外圈是纯绿
+        （``WorldMenu.png`` 里 65.9% 是绿幕），朴素的 ``TM_CCOEFF_NORMED`` 会把
+        绿幕一起算进相关性，实测 1280x720 只有 0.77，够不到 0.9 阈值；排除绿幕后
+        同一帧同一位置能到 0.998。逻辑与 ``green_screen_mask_patch`` 一致，
+        这里因为用的是自建匹配路径，需要同样处理一遍。
+        """
         frame = self.frame
         template = self.adv_load_template(relative_path)
         if frame is None or template is None:
@@ -678,18 +686,52 @@ class FriendVisitAdvancedMixin:
         if x1 - x0 < template.shape[1] or y1 - y0 < template.shape[0]:
             return []
         crop = frame[y0:y1, x0:x1]
-        result = cv2.matchTemplate(crop, template, cv2.TM_CCOEFF_NORMED)
+
+        result = None
+        mask = self._adv_green_mask(template)
+        if mask is not None:
+            with contextlib.suppress(cv2.error):
+                result = cv2.matchTemplate(crop, template, cv2.TM_CCORR_NORMED, mask=mask)
+                result = np.nan_to_num(result, nan=0.0, posinf=0.0, neginf=0.0)
+        if result is None:
+            result = cv2.matchTemplate(crop, template, cv2.TM_CCOEFF_NORMED)
+        # 按置信度降序做贪心 NMS，与框架 filter_and_sort_matches 一致。
+        # 不能按行优先：TM_CCORR_NORMED 没有去均值归一化，真正峰值周围会连成一片
+        # 高分平台（实测 WorldMenu 在 720P 有 7000+ 个 >=0.9 的点），行优先只会拿到
+        # 边缘 0.90 的点，真峰值 0.998 反而排在后面。
         ys, xs = np.where(result >= threshold)
         found = []
-        for x, y in sorted(zip(xs.tolist(), ys.tolist(), strict=True), key=lambda item: (item[1], item[0])):
-            if any(
-                abs((x + x0) - existing.x) < template.shape[1] * 0.6
-                and abs((y + y0) - existing.y) < template.shape[0] * 0.6
-                for existing in found
-            ):
-                continue
-            found.append(Box(x + x0, y + y0, template.shape[1], template.shape[0], float(result[y, x]), relative_path))
+        if xs.size:
+            confidences = result[ys, xs]
+            order = np.argsort(-confidences, kind="stable")
+            for index in order:
+                x, y = int(xs[index]), int(ys[index])
+                if any(
+                    abs((x + x0) - existing.x) < template.shape[1] * 0.6
+                    and abs((y + y0) - existing.y) < template.shape[0] * 0.6
+                    for existing in found
+                ):
+                    continue
+                found.append(
+                    Box(x + x0, y + y0, template.shape[1], template.shape[0], float(confidences[index]), relative_path)
+                )
         return found
+
+    def _adv_green_mask(self, template):
+        """720P 下为绿幕模板生成掩码；其它情况返回 None（走朴素匹配）。"""
+        try:
+            from src.patches import green_screen_mask_patch as g
+
+            if not g.is_720p(self.frame) or not g.low_resolution_mask_enabled():
+                return None
+            mask = g.build_green_mask(template)
+            if mask is g._NO_MASK:
+                return None
+            if mask.shape[:2] != template.shape[:2]:
+                return None
+            return mask
+        except Exception:
+            return None
 
     def adv_find(self, relative_path, box, threshold=THRESHOLD):
         return self.adv_match(relative_path, box, threshold)

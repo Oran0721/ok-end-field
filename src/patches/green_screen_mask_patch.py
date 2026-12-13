@@ -63,8 +63,10 @@ _PATCH_INSTALLED = False
 #: 表示「该模板不是绿幕抠图，不要生成掩码」
 _NO_MASK = object()
 
-#: 掩码缓存：同一模板对象只算一次
-_mask_cache: dict[int, object] = {}
+#: 掩码缓存：key 用 (id, shape)，value 是 (模板强引用, 掩码或 _NO_MASK)。
+#: 必须持有模板强引用——只按 id() 缓存时，模板被回收后 id 会被新数组复用，
+#: 就会返回上一张模板的掩码，尺寸对不上直接让 cv2.matchTemplate 抛断言。
+_mask_cache: dict[tuple[int, tuple], tuple[object, object]] = {}
 
 
 def _is_green_screen_template(template) -> bool:
@@ -78,26 +80,41 @@ def _is_green_screen_template(template) -> bool:
 
 def build_green_mask(template):
     """绿幕模板 → 保留图标本体的掩码；非绿幕模板返回 ``_NO_MASK``。"""
-    key = id(template)
+    if template is None:
+        return _NO_MASK
+    key = (id(template), tuple(template.shape))
     cached = _mask_cache.get(key)
-    if cached is not None:
-        return cached
+    if cached is not None and cached[0] is template:
+        return cached[1]
     if not _is_green_screen_template(template):
-        _mask_cache[key] = _NO_MASK
+        _mask_cache[key] = (template, _NO_MASK)
         return _NO_MASK
     b, g, r = cv2.split(template[:, :, :3])
     green = (g > GREEN_G) & (r < GREEN_RB) & (b < GREEN_RB)
     mask = (~green).astype(np.uint8) * 255
-    _mask_cache[key] = mask
+    _mask_cache[key] = (template, mask)
     return mask
 
 
 def _mask_function_factory():
-    """包一层：框架要求返回掩码数组，非绿幕模板返回 None（= 不掩码）。"""
+    """包一层：框架要求返回掩码数组，非绿幕模板返回 None（= 不掩码）。
+
+    再兜一层尺寸校验：``cv2.matchTemplate`` 要求掩码与模板同尺寸，任何不一致
+    都退回 None，让它走原匹配路径，绝不因为补丁本身抛异常。
+    """
 
     def _mask_function(template):
         result = build_green_mask(template)
-        return None if result is _NO_MASK else result
+        if result is _NO_MASK:
+            return None
+        if (
+            template is None
+            or result is None
+            or result.shape[0] != template.shape[0]
+            or result.shape[1] != template.shape[1]
+        ):
+            return None
+        return result
 
     return _mask_function
 
@@ -136,20 +153,32 @@ def install_green_screen_mask_patch():
 
     def _wrap(original, is_one: bool):
         def wrapped(self, mat, category_name, *args, **kwargs):
-            try:
-                # 仅 720P 生效；其它分辨率完全走原实现（含用户显式传参的情况）
-                if (
-                    is_720p(mat)
-                    and kwargs.get("mask_function") is None
-                    and low_resolution_mask_enabled()
-                ):
+            if (
+                is_720p(mat)
+                and kwargs.get("mask_function") is None
+                and low_resolution_mask_enabled()
+            ):
+                try:
                     kwargs["mask_function"] = _mask_function_factory()
                     # TM_CCOEFF_NORMED 不接受 mask，换成支持掩码的相关性匹配
                     kwargs["match_method"] = cv2.TM_CCORR_NORMED
-            except Exception:
+                except Exception:
+                    kwargs.pop("mask_function", None)
+                    kwargs.pop("match_method", None)
+                    with contextlib.suppress(Exception):
+                        logger.debug("green mask patch: 注入失败，走原实现", exc_info=True)
+            try:
+                return original(self, mat, category_name, *args, **kwargs)
+            except cv2.error:
+                # 掩码与模板不匹配等 OpenCV 断言：退回不掩码的原路径再试一次
+                if "mask_function" not in kwargs:
+                    raise
                 with contextlib.suppress(Exception):
-                    logger.debug("green mask patch: 前置判断失败，走原实现", exc_info=True)
-            return original(self, mat, category_name, *args, **kwargs)
+                    logger.warning("green mask patch: 掩码匹配失败，退回原始匹配", exc_info=True)
+                fallback = dict(kwargs)
+                fallback.pop("mask_function", None)
+                fallback.pop("match_method", None)
+                return original(self, mat, category_name, *args, **fallback)
 
         return wrapped
 
