@@ -9,6 +9,7 @@ def install_startup_patches():
         return
 
     from src.localization.wgc_frame_timing import install_wgc_frame_timing
+    from src.patches.bitblt_printwindow_check_patch import install_bitblt_printwindow_fallback_patch
     from src.patches.capture_backend_autostart_patch import install_capture_backend_autostart_patch
     from src.patches.cascade_dropdown_patch import install_cascade_dropdown_patch
     from src.patches.combat_decision_trace_patch import install_combat_decision_trace_patch
@@ -32,6 +33,7 @@ def install_startup_patches():
     from src.patches.task_param_preview_patch import install_task_param_preview_patch
     from src.patches.timed_enemy_absence_stability_patch import install_timed_enemy_absence_stability_patch
     from src.patches.timed_team_detection_patch import install_timed_team_detection_patch
+    from src.patches.wgc_compat_patch import install_wgc_compat_patch
     from src.patches.win32_gdi_point_patch import install_win32_gdi_point_patch
 
     install_ok_qt_compat()
@@ -39,6 +41,7 @@ def install_startup_patches():
     install_no_frame_task_patch()
     install_cascade_dropdown_patch()
     install_capture_backend_autostart_patch()
+    install_bitblt_printwindow_fallback_patch()
     install_enemy_direction_recovery_patch()
     install_timed_enemy_absence_stability_patch()
     install_combat_decision_trace_patch()
@@ -57,6 +60,7 @@ def install_startup_patches():
     install_task_param_preview_patch()
     install_timed_team_detection_patch()
     install_win32_gdi_point_patch()
+    install_wgc_compat_patch()
     install_qfluent_navigation_patch()
     install_endfield_theme_patch()
     _PATCH_INSTALLED = True

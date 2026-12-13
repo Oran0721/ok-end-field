@@ -66,14 +66,16 @@ def install_capture_backend_autostart_patch():
     logger = getattr(start_controller, "logger", None)
     original_do_start = start_controller.StartController.do_start
 
-    def do_start(self, task=None, exit_after=False):
+    def do_start(self, *args, **kwargs):
         try:
             if ensure_capture_backend_before_game() and logger is not None:
                 logger.info("capture backend is ready before starting the game")
         except Exception as exc:  # 拉起失败绝不能挡住游戏
             if logger is not None:
                 logger.error(f"ensure capture backend failed: {exc}")
-        return original_do_start(self, task, exit_after)
+        # 透传全部参数：ok-script 3.x 给 do_start 新增了 from_queue 等关键字参数，
+        # 硬编码签名会在上游加参数时直接 TypeError。
+        return original_do_start(self, *args, **kwargs)
 
     start_controller.StartController.do_start = do_start
     _PATCH_INSTALLED = True
