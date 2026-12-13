@@ -1,13 +1,20 @@
 """批量添加好友（陌生人推荐）。
 
-流程与 MaaEnd 的 ``BatchAddFriends`` 陌生人分支一致：
+两种模式
+--------
+**快速模式**（默认，原有实现，保持不变）
+    只看列表右侧是否出现「添加好友」按钮，见到就点，不判断对方是谁。
+
+**名片筛选模式**（移植自 MaaEnd ``BatchAddFriends`` 陌生人筛选）
+    逐人进名片页读权限等级 / 四号谷地等级 / 武陵等级 / 战争回响增辉，
+    全部满足才发送申请。更精确，但每人都要多几次点击与识别，慢得多。
+
+流程（两种模式共用的入口部分）：
 
 1. 大世界左上角菜单按钮做模板匹配，**Alt + 左键**打开菜单；
 2. 菜单总列表里 OCR「好友」并点击；
 3. 好友页面顶部标签行里 OCR「添加好友」标签并点击；
-4. 陌生人列表右侧 OCR 定位可点的「添加好友」按钮，点一下发一个申请；
-5. 一屏没有按钮就继续下滑，滑到列表底部再点「换一批」；
-6. 每次点击后检查「好友列表已满」，满员提前结束。
+4. 之后按所选模式走各自的添加流程。
 
 如果用户已经手动停在「添加好友」页或好友列表，任务会直接进入添加流程，**绝不退回大世界**，
 避免把用户所在的页面退出去。
@@ -25,6 +32,7 @@ import cv2
 from qfluentwidgets import FluentIcon
 
 from src.tasks.mixin.common import Common
+from src.tasks.onetime.BatchAddFriendsProfile import BatchAddFriendsProfileMixin
 
 #: 识别失败时保存现场截图的目录（不进 screenshots/，那个目录每次启动会被清空）
 DIAGNOSTIC_DIR = "diagnostics/batch_add_friends"
@@ -79,11 +87,12 @@ MAX_EMPTY_BATCHES = 3
 LIST_COMPLETE_THRESHOLD = 0.98
 
 
-class BatchAddFriendsTask(Common):
+class BatchAddFriendsTask(BatchAddFriendsProfileMixin, Common):
     """陌生人推荐批量发送好友申请。"""
 
     CFG_MAX_COUNT = "最大添加数量"
     CFG_BATCH_LIMIT = "换一批前最大添加数"
+    CFG_FAST_MODE = "快速模式"
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -92,13 +101,49 @@ class BatchAddFriendsTask(Common):
         self.group_name = "日常任务"
         self.group_icon = FluentIcon.CALENDAR
         self.description = "自动批量发送好友申请（陌生人推荐）。注意：过于频繁的添加好友可能会造成游戏风控。"
-        self.default_config.update({self.CFG_MAX_COUNT: 20, self.CFG_BATCH_LIMIT: 10})
+        self.default_config.update(
+            {
+                self.CFG_MAX_COUNT: 20,
+                self.CFG_BATCH_LIMIT: 10,
+                self.CFG_FAST_MODE: True,
+                # ---- 名片筛选模式 ----
+                self.CFG_AUTHORITY_MIN: 0,
+                self.CFG_AUTHORITY_MAX: 60,
+                self.CFG_VALLEY_MIN: 0,
+                self.CFG_VALLEY_MAX: 99,
+                self.CFG_WULING_MIN: 0,
+                self.CFG_WULING_MAX: 99,
+                self.CFG_REQUIRE_WAR_ECHO: False,
+                self.CFG_MAX_ATTEMPTS: 30,
+            }
+        )
         self.config_type[self.CFG_BATCH_LIMIT] = {"min": 0, "max": 200}
+        for key in (self.CFG_AUTHORITY_MIN, self.CFG_AUTHORITY_MAX):
+            self.config_type[key] = {"min": 0, "max": 60}
+        for key in (self.CFG_VALLEY_MIN, self.CFG_VALLEY_MAX, self.CFG_WULING_MIN, self.CFG_WULING_MAX):
+            self.config_type[key] = {"min": 0, "max": 99}
+        self.config_type[self.CFG_MAX_ATTEMPTS] = {"min": 0, "max": 999}
         self.config_description.update(
             {
                 self.CFG_MAX_COUNT: "达到数量后自动停止。",
                 self.CFG_BATCH_LIMIT: (
-                    "同一批陌生人最多添加多少个就点「换一批」，默认 10。\n0 表示不加限制，把当前这一批能加的都加完。"
+                    "同一批陌生人最多添加多少个就点「换一批」，默认 10。\n0 表示不加限制，把当前这一批能加的都加完。\n"
+                    "仅快速模式使用。"
+                ),
+                self.CFG_FAST_MODE: (
+                    "开：只看列表右侧有没有「添加好友」按钮，见到就点，速度快、不筛选对象。\n"
+                    "关：逐人打开个人名片，按权限等级 / 地区建设等级 / 战争回响筛选，精确但慢很多。"
+                ),
+                self.CFG_AUTHORITY_MIN: "权限等级下限（含）。仅名片筛选模式使用。",
+                self.CFG_AUTHORITY_MAX: "权限等级上限（含）。仅名片筛选模式使用。",
+                self.CFG_VALLEY_MIN: "四号谷地建设等级下限（含）。地区未解锁时不做该项判定。",
+                self.CFG_VALLEY_MAX: "四号谷地建设等级上限（含）。",
+                self.CFG_WULING_MIN: "武陵建设等级下限（含）。地区未解锁时不做该项判定。",
+                self.CFG_WULING_MAX: "武陵建设等级上限（含）。",
+                self.CFG_REQUIRE_WAR_ECHO: "开启后只添加名片上带「战争回响增辉」标识的玩家。",
+                self.CFG_MAX_ATTEMPTS: (
+                    "判定过多少个陌生人就停止（含添加成功与被拒绝）。\n"
+                    "名片筛选比快速模式慢很多，用它避免任务时间无限拖长。0 表示不限制。"
                 ),
             }
         )
@@ -112,11 +157,11 @@ class BatchAddFriendsTask(Common):
         # 优先：用户可能已手动停在「添加好友」页。能确认就直接开加，绝不再把页面退出去。
         if self.on_add_page():
             self.log_info(self.tr("检测到已在「添加好友」页面，直接进入添加流程"))
-            self.add_strangers()
+            self._dispatch_add()
             return
         # 已停在好友相关界面（但不是添加页）：尽量在其内部点进「添加好友」，绝不退回大世界。
         if self.on_friend_page() and self.enter_friend_add_page(allow_ensure_main=False):
-            self.add_strangers()
+            self._dispatch_add()
             return
         # 前面都失败：可能只是画面还在切换（进页面有转场/加载），先等一帧重新判一次，
         # 确实不在好友界面附近才退回大世界，避免把用户手动停留的页面退出去。
@@ -124,10 +169,10 @@ class BatchAddFriendsTask(Common):
         self.sleep(1.0)
         if self.on_add_page():
             self.log_info(self.tr("检测到已在「添加好友」页面，直接进入添加流程"))
-            self.add_strangers()
+            self._dispatch_add()
             return
         if self.on_friend_page() and self.enter_friend_add_page(allow_ensure_main=False):
-            self.add_strangers()
+            self._dispatch_add()
             return
         # 都认不出来：先存现场截图并打印关键区域 OCR（便于定位），再退回大世界。
         self.dump_detection_state("add_page_not_recognized")
@@ -135,7 +180,16 @@ class BatchAddFriendsTask(Common):
         if not self.enter_friend_add_page(allow_ensure_main=True):
             self.log_error(self.tr("未能进入「好友 → 添加好友」页面，已停止"))
             return
-        self.add_strangers()
+        self._dispatch_add()
+
+    def _dispatch_add(self):
+        """按「快速模式」开关选择添加流程。"""
+        if bool(self.config.get(self.CFG_FAST_MODE, True)):
+            self.log_info(self.tr("快速模式：见到「添加好友」按钮就发送申请"))
+            self.add_strangers()
+        else:
+            self.log_info(self.tr("名片筛选模式：逐人读取名片属性后决定是否发送"))
+            self.add_strangers_by_profile()
 
     # ---------- 场景导航 ----------
 
@@ -373,12 +427,18 @@ class BatchAddFriendsTask(Common):
 
     # ---------- 模板匹配 ----------
 
-    def find_template(self, roi, relative_paths):
-        """在 roi 内做模板匹配，返回命中中心点或 None。"""
+    def find_template(self, roi, relative_paths, threshold=None, return_box=False):
+        """在 roi 内做模板匹配。
+
+        默认返回命中中心点 ``(x, y)``；``return_box=True`` 时返回左上角与尺寸
+        ``(x, y, w, h)``——名片筛选模式需要拿图标框再按偏移读旁边数字。
+        ``threshold`` 为 None 时用默认阈值。
+        """
         box = self._roi(roi)
         frame = self.frame
         if frame is None:
             return None
+        limit = TEMPLATE_THRESHOLD if threshold is None else threshold
         x0, y0 = max(box.x, 0), max(box.y, 0)
         x1 = min(box.x + box.width, frame.shape[1])
         y1 = min(box.y + box.height, frame.shape[0])
@@ -396,11 +456,15 @@ class BatchAddFriendsTask(Common):
                 continue
             result = cv2.matchTemplate(crop, template, cv2.TM_CCOEFF_NORMED)
             _, score, _, location = cv2.minMaxLoc(result)
-            if score >= TEMPLATE_THRESHOLD and (best is None or score > best[0]):
-                best = (score, x0 + location[0] + width // 2, y0 + location[1] + height // 2)
+            if score >= limit and (best is None or score > best[0]):
+                bx, by = x0 + location[0], y0 + location[1]
+                best = (score, (bx, by, width, height))
         if best is None:
             return None
-        return best[1], best[2]
+        bx, by, width, height = best[1]
+        if return_box:
+            return (bx, by, width, height)
+        return bx + width // 2, by + height // 2
 
     def rescale_template(self, template):
         """模板按 1280x720 截图，运行时按当前宽度等比缩放。"""
