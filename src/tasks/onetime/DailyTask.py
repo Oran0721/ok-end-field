@@ -110,6 +110,10 @@ class DailyTask(Common, EndCommandMixin, AccountMixin):
         "清理基质": False,
         "环境监测": False,
         "自动送货": False,
+        # 买信用商店会花掉信用点（买商品 + 反复刷新），默认关闭。
+        # 实测一次运行：刷新两次 200 + 买武库配额 420 = 净消耗 620 信用，
+        # 最后因余额不足以买「嵌晶玉」直接判定任务失败。这类消耗必须由用户主动开启。
+        "买信用商店": False,
         "传送到帝江号右侧传送点": True,
     }
 
@@ -361,7 +365,12 @@ class DailyTask(Common, EndCommandMixin, AccountMixin):
                     "是否前往好友的「帝江号」并在「访客终端」上进行助力获得信用。\n"
                     "助力结束后，前往「采购中心/信用交易所」收取全部助力。"
                 ),
-                "⭐买信用商店": ("是否在「采购中心/信用交易所」采购。\n自动刷新 且 仅购买「武库配额」「嵌晶玉」。"),
+                "⭐买信用商店": (
+                    "是否在「采购中心/信用交易所」采购。\n"
+                    "自动刷新 且 仅购买「武库配额」「嵌晶玉」。\n"
+                    "⚠ 会真实消耗信用点：每次刷新 80/120/160/201，商品另计。\n"
+                    "默认关闭，需要时请手动勾选。"
+                ),
                 "⭐刷体力": ("是否消耗所有「理智」刷取培养材料。"),
                 "⭐日常奖励": ("是否领取「行动手册/日常」和「通行证」中的奖励。"),
                 "⭐农牧相关": "是否领取『祀的画』农牧和武陵城自动农植机产出，并存入武陵仓库。",
@@ -384,7 +393,12 @@ class DailyTask(Common, EndCommandMixin, AccountMixin):
             {
                 self.CFG_BOAT_TASKS: list(self.BOAT_TASKS),
                 # 清理基质默认不勾选：分解不可回滚，须用户主动开启
-                self.CFG_OTHER_TASKS: [task for task in self.OTHER_TASKS if task != "清理基质" and task != "环境监测"],
+                # 买信用商店默认不勾选：会消耗信用点（刷新 + 采购），须用户主动开启
+                self.CFG_OTHER_TASKS: [
+                    task
+                    for task in self.OTHER_TASKS
+                    if task not in ("清理基质", "环境监测", "买信用商店")
+                ],
                 self.CFG_BATTLE_TASKS: list(self.BATTLE_TASKS),
                 self.CFG_REWARD_TASKS: list(self.REWARD_TASKS),
                 self.CFG_FARM_TASKS: list(self.FARM_TASKS),

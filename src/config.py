@@ -67,6 +67,10 @@ def make_bottom_left_black(frame):  # 可选. 某些游戏截图时遮挡UID使�
 config = {
     "custom_tasks": True,
     "plugin": True,
+    # 调试用：强制开启本地 MCP 桥（供外部代理连接并驱动本程序）。
+    # ok 的 _mcp_enabled() 优先读这里，其次是 Basic Options.json 里的开关；
+    # 而后者会在启动时被写回 False，所以放在这里才能真正生效。
+    "mcp": {"enabled": True},
     "debug": False,  # Optional, default: False
     "use_gui": True,  # 目前只支持True
     # 注册到 ok 的“设置”页（可调整 UI 颜色/主题的页面），邮件配置显示在那里。

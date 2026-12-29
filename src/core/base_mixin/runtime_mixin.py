@@ -236,19 +236,38 @@ class RuntimeMixin:
         """
         检测危险状态图标，必要时触发保底退出。
 
+        模板只有 2K（2560x1440）标注版本，``get_feature_by_resolution`` 在低于
+        2500 宽时回退到 ``_2k``。框架只在 ``target_height > 0`` 时才缩放模板，
+        不传就会拿 2K 尺寸的模板直接去比低分辨率画面（例如 1280x720 下
+        ``danger_3_2k`` 是 55x37，实际元素只有约 28x18），尺寸完全失配，
+        任何金色 UI 边框都可能凑出高分并误判为危险态，进而 ``kill_game()``
+        强杀正在正常运行的游戏。
+
         Returns:
             bool: 检测到危险图标返回 True，否则返回 False。
         """
+        target_height = self.height if self.height and self.height > 0 else 0
         danger_group_fixed = ["danger_" + str(i) for i in range(3, 6)]
         for danger in danger_group_fixed:
-            result = self.find_one(danger, threshold=0.8, vertical_variance=0.01, horizontal_variance=0.01)
+            result = self.find_one(
+                danger,
+                threshold=0.8,
+                vertical_variance=0.01,
+                horizontal_variance=0.01,
+                target_height=target_height,
+            )
             if result:
                 return True
         danger_group = ["danger_" + str(i) for i in range(1, 3)]
         danger_group_box = self.box_of_screen(640 / 1920, 480 / 1080, 1300 / 1920, 600 / 1080)
         for danger in danger_group:
             result = self.find_one(
-                danger, threshold=0.8, box=danger_group_box, vertical_variance=0.01, horizontal_variance=0.01
+                danger,
+                threshold=0.8,
+                box=danger_group_box,
+                vertical_variance=0.01,
+                horizontal_variance=0.01,
+                target_height=target_height,
             )
             if result:
                 return True

@@ -25,6 +25,8 @@
 
 from __future__ import annotations
 
+from functools import wraps
+
 _PATCH_INSTALLED = False
 
 
@@ -66,6 +68,8 @@ def install_capture_backend_autostart_patch():
     logger = getattr(start_controller, "logger", None)
     original_do_start = start_controller.StartController.do_start
 
+    # 透传框架完整调用参数，并保留原始方法的元数据。
+    @wraps(original_do_start)
     def do_start(self, *args, **kwargs):
         try:
             if ensure_capture_backend_before_game() and logger is not None:
@@ -73,8 +77,6 @@ def install_capture_backend_autostart_patch():
         except Exception as exc:  # 拉起失败绝不能挡住游戏
             if logger is not None:
                 logger.error(f"ensure capture backend failed: {exc}")
-        # 透传全部参数：ok-script 3.x 给 do_start 新增了 from_queue 等关键字参数，
-        # 硬编码签名会在上游加参数时直接 TypeError。
         return original_do_start(self, *args, **kwargs)
 
     start_controller.StartController.do_start = do_start
