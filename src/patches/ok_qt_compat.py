@@ -565,7 +565,7 @@ def _install_config_compat() -> None:
 def _install_common_and_widget_modules() -> None:
     from ok.core.icons import Icon
     from ok.ui.qt.kit.icons import icon_file
-    from PySide6.QtWidgets import QLayout, QWidget, QWidgetItem
+    from PySide6.QtWidgets import QLayout, QWidget
     from qfluentwidgets import ExpandLayout, FluentIcon, FluentIconBase, StyleSheetBase, Theme, qconfig
 
     _KIT_ICON_MAP = {"stop": "stop", "discord": "chat", "heart": "heart"}
@@ -698,11 +698,9 @@ def _install_common_and_widget_modules() -> None:
         def addWidget(self, widget, stretch=0, alignment=None) -> None:
             if self.indexOf(widget) >= 0:
                 return
-            parent = self.parentWidget()
-            if parent is not None and widget.parentWidget() is not parent:
-                widget.setParent(parent)
+            # ExpandLayout 只登记控件和事件过滤器。让 Qt 接管父子关系及可见页热刷新时的显示。
             super().addWidget(widget)
-            self.addItem(QWidgetItem(widget))
+            QLayout.addWidget(self, widget)
 
     _register_module("ok.ui.qt.widget.ExpandCardLayout", {"ExpandCardLayout": ExpandCardLayout})
 

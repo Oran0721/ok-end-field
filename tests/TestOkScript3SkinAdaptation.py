@@ -1437,6 +1437,41 @@ class TestOkScript3SkinAdaptation(unittest.TestCase):
         b_max.setText("Run")
         self.assertEqual(b_max.maximumWidth(), h)
 
+    def test_visible_daily_tab_rebuilds_cards_after_task_reload(self):
+        from ok.ui.qt.tasks.OneTimeTaskTab import OneTimeTaskTab
+
+        tasks = [_SampleDailyTask() for _ in range(8)]
+        og.executor = SimpleNamespace(
+            onetime_tasks=tasks, trigger_tasks=[], current_task=None, waiting_for_task=lambda _: None
+        )
+        tab = OneTimeTaskTab(is_standalone=False, group_name="日常")
+        self.addCleanup(tab.deleteLater)
+        self.addCleanup(tab.close)
+        tab.resize(780, 320)
+        tab.show()
+
+        def check_rows():
+            for _ in range(4):
+                self.app.processEvents()
+            cards = tab.card_widgets
+            self.assertEqual([card.task for card in cards], tasks)
+            self.assertEqual(tab.taskCardLayout.count(), len(tasks))
+            self.assertTrue(all(card.isVisible() for card in cards))
+            self.assertTrue(all(a.y() + a.height() <= b.y() for a, b in zip(cards, cards[1:])))
+            self.assertGreater(tab.verticalScrollBar().maximum(), 0)
+            self.assertGreaterEqual(tab.task_cards_view.height(), cards[-1].geometry().bottom() + 1)
+
+        check_rows()
+        for visible in (True, False):
+            with self.subTest(visible=visible):
+                tab.setVisible(visible)
+                tasks[-1] = _SampleDailyTask()
+                tab.refresh_ui()
+                if not visible:
+                    self.assertFalse(any(card.isVisible() for card in tab.card_widgets))
+                    tab.show()
+                check_rows()
+
     def test_deferred_config_card_touch_scroll_filter_and_window_min_bounds(self):
         import ok.ui.qt.tasks.ConfigItemFactory as item_factory
         from ok.ui.qt.tasks.ConfigCard import ConfigCard

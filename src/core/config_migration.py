@@ -176,6 +176,13 @@ def merge_bool_options(option_keys: dict, *, defaults: list | None = None):
     return transform
 
 
+def legacy_advanced_visit(config, new_key):
+    """Only import the previous visit option when the current setting is absent."""
+    if new_key in config:
+        return _NO_MIGRATION
+    return config.get("高级拜访（移植 MaaEnd）", _NO_MIGRATION)
+
+
 def legacy_battle_mode_to_bool(config, new_key):
     """把旧「战斗配置」下拉框值迁移为「使用独立配置」布尔开关。
 

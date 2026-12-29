@@ -11,6 +11,7 @@ from ok.util.config import Config
 from ok.util.file import read_json_file, write_json_file
 from qfluentwidgets import FluentIcon
 
+from src.combat_720p.config import migrate_720p_keys
 from src.core.BattleConfig import (
     BATTLE_CONFIG_DESCRIPTION,
     BATTLE_CONFIG_NAME,
@@ -47,7 +48,7 @@ from src.interaction.KeyConfig import DEFAULT_COMBAT_KEYS, DEFAULT_COMMON_KEYS, 
 KEY_CONFIG_NAME = "Game Hotkey Config"
 ENSURE_MAIN_ONCE_ACTION_SLEEP_NAME = "Ensure Main Once Action Sleep"
 TOPMOST_ENABLED_KEY = "窗口置顶"
-#: 720P 专用：对 MaaEnd 迁移来的绿幕抠图模板启用掩码匹配。
+#: 720P 专用：对绿幕抠图模板启用掩码匹配。
 #: 只在画面恰好为 1280x720 时生效，其它分辨率行为完全不变。
 GREEN_MASK_720P_KEY = "720P 绿幕模板匹配"
 ZIP_LINE_CONFIG_NAME = "Zip Line Config"
@@ -282,6 +283,7 @@ def _collect_legacy_values(option: ConfigOption) -> dict[str, Any]:
     for data, mtime in _iter_legacy_config_data(option) or []:
         if option.name == BATTLE_CONFIG_NAME:
             data = dict(data)
+            migrate_720p_keys(data)
             copy_migrated_config_keys(data, _BATTLE_KEY_MIGRATIONS)
             if KEY_LEGACY_COMBAT_MODE not in data and any(key in data for key in _BATTLE_MODE_LEGACY_KEYS):
                 data[KEY_LEGACY_COMBAT_MODE] = infer_legacy_combat_mode(data)
@@ -384,15 +386,17 @@ _BATTLE_MODE_LEGACY_KEYS = (
 
 
 def _migrate_battle_mode_selector_in_file(config_name: str) -> None:
-    """Populate the new single mode selector before framework verification."""
+    """Import previous 720p settings and the mode selector before framework verification."""
     config_file = config_path(f"{config_name}.json")
     data = read_json_file(config_file)
-    if not isinstance(data, dict) or KEY_LEGACY_COMBAT_MODE in data:
+    if not isinstance(data, dict):
         return
-    if not any(key in data for key in _BATTLE_MODE_LEGACY_KEYS):
-        return
-    data[KEY_LEGACY_COMBAT_MODE] = infer_legacy_combat_mode(data)
-    write_json_file(config_file, data)
+    changed = migrate_720p_keys(data)
+    if KEY_LEGACY_COMBAT_MODE not in data and any(key in data for key in _BATTLE_MODE_LEGACY_KEYS):
+        data[KEY_LEGACY_COMBAT_MODE] = infer_legacy_combat_mode(data)
+        changed = True
+    if changed:
+        write_json_file(config_file, data)
 
 
 def migrate_task_battle_mode_selector(task_class_name: str) -> None:
@@ -401,7 +405,7 @@ def migrate_task_battle_mode_selector(task_class_name: str) -> None:
 
 
 def migrate_account_battle_mode_selectors() -> None:
-    """Migrate account-scoped task overrides without deleting legacy keys."""
+    """Migrate 720p labels and preserve the old strategy flags on account overrides."""
     from src.tasks.account.account_scope_store import update_overrides
 
     def apply(data):
@@ -412,7 +416,10 @@ def migrate_account_battle_mode_selectors() -> None:
             if not isinstance(task_map, dict):
                 continue
             for task_config in task_map.values():
-                if not isinstance(task_config, dict) or KEY_LEGACY_COMBAT_MODE in task_config:
+                if not isinstance(task_config, dict):
+                    continue
+                migrate_720p_keys(task_config)
+                if KEY_LEGACY_COMBAT_MODE in task_config:
                     continue
                 # Sparse account overrides must keep inheriting the omitted
                 # flags. BattleMixin combines them with the active base mode.

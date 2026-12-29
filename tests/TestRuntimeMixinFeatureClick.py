@@ -73,6 +73,9 @@ class _RuntimeClickHarness(RuntimeMixin, _ClickBase):
     def log_info(self, message):
         self.logs.append(message)
 
+    def log_warning(self, message):
+        self.logs.append(message)
+
 
 class TestRuntimeMixinFeatureClick(unittest.TestCase):
     def test_default_and_explicit_left_click_keep_danger_check(self):
@@ -99,8 +102,8 @@ class TestRuntimeMixinFeatureClick(unittest.TestCase):
                     task.click(10, 20, **kwargs)
 
                 self.assertEqual(1, task.danger_checks)
-                self.assertEqual(1, task.kills)
-                self.assertEqual(["dangerous"], task.logs)
+                self.assertEqual(0, task.kills)
+                self.assertEqual(["检测到疑似危险状态，已阻止点击并停止当前任务，游戏保持运行"], task.logs)
                 self.assertEqual([], task.clicks)
 
     def test_right_and_middle_click_skip_danger_check_and_its_wait(self):

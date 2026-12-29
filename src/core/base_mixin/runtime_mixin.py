@@ -237,11 +237,9 @@ class RuntimeMixin:
         检测危险状态图标，必要时触发保底退出。
 
         模板只有 2K（2560x1440）标注版本，``get_feature_by_resolution`` 在低于
-        2500 宽时回退到 ``_2k``。框架只在 ``target_height > 0`` 时才缩放模板，
-        不传就会拿 2K 尺寸的模板直接去比低分辨率画面（例如 1280x720 下
-        ``danger_3_2k`` 是 55x37，实际元素只有约 28x18），尺寸完全失配，
-        任何金色 UI 边框都可能凑出高分并误判为危险态，进而 ``kill_game()``
-        强杀正在正常运行的游戏。
+        2500 宽时回退到 ``_2k``。实际模板尺寸由框架根据当前帧分辨率调整；
+        ``target_height`` 是匹配阶段的额外缩放目标，不应将它当作唯一的模板缩放机制。
+        危险模板仍可能误判，因此检测结果用于阻止本次点击并停止任务，不直接终止游戏。
 
         Returns:
             bool: 检测到危险图标返回 True，否则返回 False。
@@ -312,8 +310,7 @@ class RuntimeMixin:
         if key == "left":
             self.sleep(0.1)
             if self.find_danger():
-                self.log_info("dangerous")
-                self.kill_game()
+                self.log_warning("检测到疑似危险状态，已阻止点击并停止当前任务，游戏保持运行")
                 raise Exception("dangerous")
         return super().click(
             x,

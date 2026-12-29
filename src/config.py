@@ -9,6 +9,16 @@ from src.tasks.daily.finally_file import decode
 
 version = "dev"
 
+
+def _local_onetime_task(name):
+    """Only register explicitly enabled tasks for the current Windows user and PC."""
+    machine = os.environ.get('COMPUTERNAME')
+    user = os.environ.get('USERNAME')
+    if machine and user and os.path.isfile(os.path.join('configs', 'local_tasks', machine, user, name + '.enabled')):
+        return [[f'src.tasks.onetime.{name}', name]]
+    return []
+
+
 #: OLED 屏幕保护要遮挡的固定界面元素（屏幕比例：x1, y1, x2, y2）。
 #: 与 make_bottom_left_black 用同一块区域，即左下角的玩家 UID；
 #: 需要遮挡更多固定元素时往这里加矩形即可（左上角图标行、顶部货币栏等）。
@@ -188,6 +198,13 @@ config = {
         ["src.tasks.onetime.WarEchoTask", "WarEchoTask"],
         ["src.tasks.onetime.BatchAddFriendsTask", "BatchAddFriendsTask"],
         ["src.tasks.onetime.BatchRemarkFriendsTask", "BatchRemarkFriendsTask"],
+        ["src.tasks.onetime.BatchRemoveFriendsTask", "BatchRemoveFriendsTask"],
+        ["src.tasks.onetime.ExchangeRemarkFriendsTask", "ExchangeRemarkFriendsTask"],
+        ["src.tasks.onetime.VisitorExchangeAuditTask", "VisitorExchangeAuditTask"],
+        ["src.tasks.onetime.VisitorExchangeRemarkTask", "VisitorExchangeRemarkTask"],
+        ["src.tasks.onetime.FriendExchangeRemarkTask", "FriendExchangeRemarkTask"],
+        *_local_onetime_task("FriendFlowTask"),
+        ["src.tasks.onetime.SwitchOtherAccountTask", "SwitchOtherAccountTask"],
         ["src.tasks.onetime.TestStartGame", "TestStartGame"],
         ["src.tasks.test.TestReloginTask", "TestReloginTask"],
         ["src.tasks.test.RealtimeDetectTask", "RealtimeYoloScanTask"],
