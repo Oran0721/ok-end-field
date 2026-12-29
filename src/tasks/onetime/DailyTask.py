@@ -366,10 +366,8 @@ class DailyTask(Common, EndCommandMixin, AccountMixin):
                     "助力结束后，前往「采购中心/信用交易所」收取全部助力。"
                 ),
                 "⭐买信用商店": (
-                    "是否在「采购中心/信用交易所」采购。\n"
-                    "自动刷新 且 仅购买「武库配额」「嵌晶玉」。\n"
-                    "⚠ 会真实消耗信用点：每次刷新 80/120/160/201，商品另计。\n"
-                    "默认关闭，需要时请手动勾选。"
+                    "按「买信用商店」的设置采购。抽卡道具优先默认关闭。\n"
+                    "开启后优先买武库配额和嵌晶玉，刷满四次后才用超过 300 的信用买普通商品。"
                 ),
                 "⭐刷体力": ("是否消耗所有「理智」刷取培养材料。"),
                 "⭐日常奖励": ("是否领取「行动手册/日常」和「通行证」中的奖励。"),
@@ -395,9 +393,7 @@ class DailyTask(Common, EndCommandMixin, AccountMixin):
                 # 清理基质默认不勾选：分解不可回滚，须用户主动开启
                 # 买信用商店默认不勾选：会消耗信用点（刷新 + 采购），须用户主动开启
                 self.CFG_OTHER_TASKS: [
-                    task
-                    for task in self.OTHER_TASKS
-                    if task not in ("清理基质", "环境监测", "买信用商店")
+                    task for task in self.OTHER_TASKS if task not in ("清理基质", "环境监测", "买信用商店")
                 ],
                 self.CFG_BATTLE_TASKS: list(self.BATTLE_TASKS),
                 self.CFG_REWARD_TASKS: list(self.REWARD_TASKS),

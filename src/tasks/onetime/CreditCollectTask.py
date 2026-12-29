@@ -2,6 +2,7 @@ from typing import ClassVar
 
 from qfluentwidgets import FluentIcon
 
+from src.core.config_migration import legacy_advanced_visit
 from src.data.FeatureList import FeatureList as fL
 from src.icons import Icons
 from src.tasks.mixin.common import Common
@@ -16,8 +17,8 @@ class CreditCollectTask(FriendVisitAdvancedMixin, Common):
     CFG_REMARK_ONLY = "只拜访有备注的好友"
     CFG_PRIORITY = "优先拜访名单"
     CFG_MAX_VISITS = "最大拜访次数"
-    #: 早期版本把来源写进了键名，改成中性名称后把旧值搬过来
-    config_key_migrations: ClassVar = {"高级拜访（移植 MaaEnd）": CFG_ADVANCED}
+    #: 仅导入旧设置，避免反向生成旧版选项。
+    config_value_migrations: ClassVar = {CFG_ADVANCED: legacy_advanced_visit}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
