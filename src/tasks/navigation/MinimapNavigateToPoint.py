@@ -8,9 +8,12 @@ from qfluentwidgets import FluentIcon
 
 from src.core.BaseEfTask import BaseEfTask
 from src.core.NavConfig import (
+    NAV_ENGINE_GRID,
+    NAV_ENGINE_KEY,
     NAV_MAP_ID_KEY,
     NAV_PLAN_ONLY_KEY,
     NAV_WAIT_POSITION_TIMEOUT_KEY,
+    NAV_WAYPOINTS_KEY,
 )
 from src.icons import Icons
 from src.tasks.navigation.mixin.grid_navigation_mixin import GridNavigationMixin
@@ -64,10 +67,28 @@ class MinimapNavigateToPoint(ZipLineMixin, GridNavigationMixin, BaseEfTask):
         map_id = str(self._grid_config_get(NAV_MAP_ID_KEY, "") or "").strip()
         self.log_info(f"开始网格导航: 目标=({goal[0]:.2f}, {goal[1]:.2f})", notify=True)
 
-        if self._grid_cfg_bool(NAV_PLAN_ONLY_KEY, False):
+        plan_only = self._grid_cfg_bool(NAV_PLAN_ONLY_KEY, False)
+        goal_tier = str(self.config.get("目标楼层(可选)", "") or "").strip() or None
+        engine = self._grid_config_get(NAV_ENGINE_KEY, NAV_ENGINE_GRID)
+        if engine != NAV_ENGINE_GRID:
+            from src.core.GridNavConfig import CONFIG_GRID_TIMEOUT
+            from src.nav.maaend_runtime import run_navigation
+
+            return run_navigation(
+                self,
+                engine,
+                goal,
+                map_id=map_id,
+                goal_tier=goal_tier,
+                plan_only=plan_only,
+                waypoints=self._grid_config_get(NAV_WAYPOINTS_KEY, ""),
+                timeout=self._grid_cfg_float(NAV_WAIT_POSITION_TIMEOUT_KEY, 30.0)
+                if plan_only
+                else self._grid_cfg_float(CONFIG_GRID_TIMEOUT, 180.0),
+            )
+        if plan_only:
             return self._run_plan_only(goal, map_id)
 
-        goal_tier = str(self.config.get("目标楼层(可选)", "") or "").strip() or None
         result = self.navigate_grid_to(goal, map_id=map_id, goal_tier=goal_tier)
         if result:
             self.log_info("网格导航完成", notify=True)

@@ -1,0 +1,21 @@
+[
+  {"image": "自动采集_普通路线1_定位点1.png", "sha256": "f324646ad17ba8410de148ab2bad6c30db0f78ada24dbfb4043ebfa36eedc19e", "node": "AutoCollectValleyIVFirebuckle1AssertLocation1", "zone": "ValleyIV_Base", "target": [436, 901, 20, 20]},
+  {"image": "自动采集_普通路线3_定位点1.png", "sha256": "210d4bb1e1bd31d1018b38d40bcbb2999f0157ce31a7e4f9e6b5914b5c9c039f", "node": "AutoCollectWulingScorchbug1AssertLocation1", "zone": "Wuling_Base", "target": [601, 2573, 20, 20]},
+  {"image": "自动采集_普通路线4_定位点1.png", "sha256": "3b2894190f6a17f264be8943a29dcf5627cdb4b0ba9200ec2ac213723fe7208a", "node": "AutoCollectWulingGlowbug1AssertLocation1", "zone": "Wuling_Base", "target": [1066, 2498, 20, 20]},
+  {"image": "自动采集_普通路线5_定位点1.png", "sha256": "0808f42f029e3bf5556c3878deedb4a362e0edc08d12de821c51300e83f97485", "node": "AutoCollectWulingFluffedJincao1AssertLocation1", "zone": "Wuling_Base", "target": [578, 2109, 20, 20]},
+  {"image": "自动采集_普通路线6_定位点1.png", "sha256": "907ae7a31ed696e6048d604ae6f183b888d5426bca60016f06bf46eb09b00608", "node": "AutoCollectWulingRedjadeGinseng1AssertLocation1", "zone": "Wuling_Base", "target": [685, 2231, 20, 20]},
+  {"image": "自动采集_普通路线8_定位点1.png", "sha256": "b426328f091d121f107ec442cdfeaaf0cc64552bfecccf6ce9323c1a510d9ec3", "node": "AutoCollectWulingAmberRice1AssertLocation1", "zone": "Wuling_Base", "target": [1379, 1743, 20, 20]},
+  {"image": "自动采集_路线1_定位点.png", "sha256": "cce15c28aca89e7846191080796d478b70fd38c373677ee3d9b4bf4de4d241a3", "node": "AutoCollectWulingBlightedJadeleaf1AssertLocation", "zone": "Wuling_Base", "target": [1037, 1778, 20, 20]},
+  {"image": "自动采集_路线10_定位点1.png", "sha256": "9b7e962df9dc8f1d8e3bdef9fecbc4abd7883a0713f291c03b1606ba29f8378d", "node": "AutoCollectWulingRubyBolete1AssertLocation1", "zone": "Wuling_Base", "target": [1061, 2192, 20, 20]},
+  {"image": "自动采集_路线11_定位点1.png", "sha256": "854f873218af61b55394a6751c67c3b9ef9e43d5a137a822f99b536369952008", "node": "AutoCollectWulingUmbronyx1AssertLocation1", "zone": "Wuling_Base", "target": [824, 2402, 20, 20]},
+  {"image": "自动采集_路线12_定位点1.png", "sha256": "89bf2480271d260a4c8d50dad9410fc8a78c305b75402fcf29df977f1e95817f", "node": "AutoCollectWulingRedBolete1AssertLocation1", "zone": "Wuling_Base", "target": [684, 2232, 20, 20]},
+  {"image": "自动采集_路线13_定位点1.png", "sha256": "2f2f05f251b92ebafcf9e90d1b21b9f7de1be484f9cab4214bc40c093b85d4fe", "node": "AutoCollectValleyIVAuronyx1AssertLocation1", "zone": "ValleyIV_Base", "target": [1092, 443, 20, 20]},
+  {"image": "自动采集_路线14_定位点1.png", "sha256": "9d002d702231c5bc8699effe8bd1da4065a6aea9f2d6266da42593a503f9000c", "node": "AutoCollectValleyIVKalkodendra1AssertLocation1", "zone": "ValleyIV_Base", "target": [601, 961, 20, 20]},
+  {"image": "自动采集_路线15_定位点.png", "sha256": "67ae0ab435b26f5380cd2e4c8bc7bd7f6ce9c0830c9a22acbd3cb57df0658147", "node": "AutoCollectWulingCrimsonSpearleaf1AssertLocation", "zone": "Wuling_Base", "target": [1204.96, 588.59, 20, 20]},
+  {"image": "自动采集_路线16_定位点.png", "sha256": "f352200f9ccc6c8122fcd923489146b468ddda634ed6308900080626da14f888", "node": "AutoCollectWulingProtocolith1AssertLocation", "zone": "Wuling_L8_382", "target": [137.19, 266.39, 11.29, 11]},
+  {"image": "自动采集_路线2_定位点.png", "sha256": "cde07ddad031a0a0aefa545aba5c4101fa7eece62ceb0571f775789e6d0d6904", "node": "AutoCollectWulingFalseAggela1AssertLocation", "zone": "Wuling_Base", "target": [1006, 1583, 20, 20]},
+  {"image": "自动采集_路线3_定位点.png", "sha256": "e3e33cb74696d2d29596fea855fdb74540f6336100a27b9f6d6bbcad685a36b0", "node": "AutoCollectWulingVitrodendra1AssertLocation", "zone": "Wuling_Base", "target": [802, 1893, 20, 20]},
+  {"image": "自动采集_路线4_定位点.png", "sha256": "a552ef103991096693f45c975cdf3faac468ba5d08039beb6515d30d2e632c75", "node": "AutoCollectValleyIVChrysodendra1AssertLocation", "zone": "ValleyIV_Base", "target": [642, 367, 20, 20]},
+  {"image": "自动采集_路线5_定位点.png", "sha256": "30ed7f6ca44c1b7007bb0152fa6cca4470b7ee8e2dd4c63eb4d8d45bb3dde948", "node": "AutoCollectValleyIVKalkonyx1AssertLocation", "zone": "ValleyIV_Base", "target": [520, 688, 20, 20]},
+  {"image": "自动采集_路线7_定位点1.png", "sha256": "ed90e6f81a58b81b0720fdd298fd90a8b93e21804e5a008282b2483b975033ff", "node": "AutoCollectWulingBloodcapWulingstone1AssertLocation1", "zone": "Wuling_Base", "target": [583, 1555, 20, 20]}
+]

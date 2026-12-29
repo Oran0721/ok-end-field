@@ -1,6 +1,7 @@
 from contextlib import nullcontext
 from typing import ClassVar
 
+from src.core.NavConfig import NAV_ENGINE_AUGUST, NAV_ENGINE_CURRENT, NAV_ENGINE_GRID, NAV_ENGINE_KEY
 from src.data.FeatureList import FeatureList as fL  # 复用地图传送点模板
 
 
@@ -86,7 +87,10 @@ class NavigatedObservationRoute(EnvironmentMonitoringRoute):
             service.invalidate_visual_position()
 
     def navigate_to_observation(self):
-        service = self.task.ensure_runtime_position_service(force_start=True)
+        engine = self.task._grid_config_get(NAV_ENGINE_KEY, NAV_ENGINE_GRID)
+        service = None
+        if engine not in (NAV_ENGINE_AUGUST, NAV_ENGINE_CURRENT):
+            service = self.task.ensure_runtime_position_service(force_start=True)
         preselection = (
             service.visual_cold_start_preselection(self.search_entries) if service is not None else nullcontext()
         )

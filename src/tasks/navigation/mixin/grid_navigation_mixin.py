@@ -81,7 +81,7 @@ from src.core.GridNavConfig import (
     GRID_NAV_CONFIG_DESCRIPTION,
     GRID_TURN_TOLERANCE_DEG,
 )
-from src.core.NavConfig import NAV_CONFIG_NAME
+from src.core.NavConfig import NAV_CONFIG_NAME, NAV_ENGINE_GRID, NAV_ENGINE_KEY
 from src.data import map_mark_query, user_map_mark_store
 from src.data.FeatureList import FeatureList as fL
 from src.nav.coasting import WALK_OCTANTS, retrace_step
@@ -431,6 +431,9 @@ class GridNavigationMixin(RuntimeStateMixin):
         """
         if getattr(self, "_grid_nav_w_held", False):
             self._set_grid_walking(False)
+        runtime = getattr(self, "_maaend_runtime", None)
+        if runtime is not None:
+            runtime.cancel()
         parent = getattr(super(), "pause", None)
         if callable(parent):
             parent()
@@ -649,6 +652,20 @@ class GridNavigationMixin(RuntimeStateMixin):
         )
         limit = self._grid_cfg_float(CONFIG_GRID_TIMEOUT, 180.0) if timeout is None else float(timeout)
         limit = max(1.0, limit)
+        engine = self._grid_config_get(NAV_ENGINE_KEY, NAV_ENGINE_GRID)
+        if engine != NAV_ENGINE_GRID:
+            from src.nav.maaend_runtime import run_navigation
+
+            return run_navigation(
+                self,
+                engine,
+                request.goal,
+                map_id=request.map_id,
+                goal_tier=goal_tier,
+                goal_y=request.goal_y,
+                stop_distance=request.stop_distance,
+                timeout=limit,
+            )
         tick = max(0.05, self._grid_cfg_float(CONFIG_GRID_TICK, 0.2))
         position_service = self.ensure_runtime_position_service(force_start=True)
         if position_service is None:

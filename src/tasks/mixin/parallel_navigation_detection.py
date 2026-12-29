@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from threading import Condition, Thread
 from types import SimpleNamespace
 
+from src.core.ocr_match import fallback_ocr_boxes
+
 
 @dataclass(frozen=True)
 class NavigationFrame:
@@ -167,7 +169,7 @@ def create_navigation_detectors(task, target, nav, target_box, nav_box):
                     )
                 )
         OCR.fix_texts(fixer, boxes)
-        return find_boxes_by_name(boxes, matcher)
+        return find_boxes_by_name(boxes, matcher) or fallback_ocr_boxes(boxes, matcher)
 
     original = executor.feature_set
     features = FeatureSet(

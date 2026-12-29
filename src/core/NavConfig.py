@@ -79,6 +79,10 @@ __all__ = [
     "NAV_CONFIG_NAME",
     "NAV_CONFIG_TYPE",
     "NAV_CONTENT_KEY",
+    "NAV_ENGINE_AUGUST",
+    "NAV_ENGINE_CURRENT",
+    "NAV_ENGINE_GRID",
+    "NAV_ENGINE_KEY",
     "NAV_MAP_ID_KEY",
     "NAV_MATRIX_SUFFIX",
     "NAV_PLAN_ONLY_KEY",
@@ -86,6 +90,7 @@ __all__ = [
     "NAV_SCALE_CONSTANT_KEY",
     "NAV_SCALE_SUFFIX",
     "NAV_WAIT_POSITION_TIMEOUT_KEY",
+    "NAV_WAYPOINTS_KEY",
     "NAV_WS_ACCOUNT_KEY",
     "NavProfile",
     "nav_profile_for_width",
@@ -93,6 +98,11 @@ __all__ = [
 ]
 
 NAV_CONFIG_NAME = "Nav Config"
+NAV_ENGINE_KEY = "坐标导航引擎"
+NAV_WAYPOINTS_KEY = "MapTracker 途经点"
+NAV_ENGINE_GRID = "内置网格导航"
+NAV_ENGINE_AUGUST = "MaaEnd MapTracker (2026-08-06)"
+NAV_ENGINE_CURRENT = "MaaEnd MapNavigator (2026-12-27)"
 
 NAV_CONTENT_KEY = "真值content"
 NAV_WS_ACCOUNT_KEY = "真值地图账号"
@@ -142,6 +152,8 @@ DEFAULT_NAV_CONFIG: dict[str, Any] = {
     NAV_WS_ACCOUNT_KEY: "",
     NAV_SCALE_CONSTANT_KEY: DEFAULT_SCALE_CONSTANT,
     **_tier_defaults(),
+    NAV_ENGINE_KEY: NAV_ENGINE_GRID,
+    NAV_WAYPOINTS_KEY: "",
     NAV_MAP_ID_KEY: "",
     NAV_PLAN_ONLY_KEY: False,
     NAV_WAIT_POSITION_TIMEOUT_KEY: 30.0,
@@ -150,6 +162,8 @@ DEFAULT_NAV_CONFIG: dict[str, Any] = {
 
 NAV_CONFIG_DESCRIPTION: dict[str, str] = {
     NAV_CONFIG_GROUP_KEY: "选择要显示的全局导航配置分类。",
+    NAV_WAYPOINTS_KEY: "仅历史版调试任务使用。按顺序填世界坐标，如 [[10,20],[12,25]]，不含终点。留空自动寻路。",
+    NAV_ENGINE_KEY: "用于小地图网格导航、送货及环境监测的坐标路线。默认保留内置导航。两版 MaaEnd 分别使用自己的地图和移动逻辑，资源缺失时停止。",
     NAV_CONTENT_KEY: "地图设施查询凭证；不参与视觉或抓包定位。留空则使用所选地图账号或当前账号。",
     NAV_WS_ACCOUNT_KEY: "content 为空时，从这个账号的地图同步里取 content。留空则用当前登录账号。",
     NAV_SCALE_CONSTANT_KEY: "小地图比例尺常数 C：```比例尺 = C / 画面宽度(px)```。"
@@ -176,6 +190,10 @@ NAV_CONFIG_DESCRIPTION: dict[str, str] = {
 }
 
 NAV_CONFIG_TYPE = {
+    NAV_ENGINE_KEY: {
+        "type": "drop_down",
+        "options": [NAV_ENGINE_GRID, NAV_ENGINE_AUGUST, NAV_ENGINE_CURRENT],
+    },
     NAV_CONFIG_GROUP_KEY: {
         "type": "drop_down",
         "options": [
@@ -196,6 +214,8 @@ NAV_CONFIG_TYPE = {
                 ],
             ],
             NAV_CONFIG_GROUP_GRID: [
+                NAV_ENGINE_KEY,
+                NAV_WAYPOINTS_KEY,
                 NAV_MAP_ID_KEY,
                 CONFIG_GRID_DIR,
                 CONFIG_GRID_FILE,
