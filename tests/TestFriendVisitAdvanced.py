@@ -153,7 +153,7 @@ class TestFriendVisitListBottom(unittest.TestCase):
         harness._frame = self._frame(4)
         self.assertFalse(harness.adv_list_at_bottom())
 
-    def test_threshold_matches_maaend_value(self):
+    def test_list_completion_threshold(self):
         self.assertEqual(LIST_COMPLETE_THRESHOLD, 0.98)
 
     def test_reset_forgets_snapshot(self):

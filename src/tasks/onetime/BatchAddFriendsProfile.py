@@ -1,4 +1,4 @@
-"""批量添加好友的「名片筛选模式」（移植自 MaaEnd ``BatchAddFriends``）。
+"""批量添加好友的「名片筛选模式」（来源见第三方组件声明）。
 
 与原「快速模式」的区别
 ----------------------
@@ -17,7 +17,7 @@
 
 坐标
 ----
-所有 ROI 都是 MaaEnd 的原始值，按 **1280x720** 标定，运行时按
+所有 ROI 都按 **1280x720** 标定，运行时按
 ``screen_width / 1280`` 等比换算，与快速模式共用同一套换算。
 
 黑名单
@@ -30,7 +30,9 @@ from __future__ import annotations
 
 import re
 
-# ---- 名片页 ROI（MaaEnd 原始值，1280x720 基准）----
+from src.core.ocr_match import match_label
+
+# ---- 名片页 ROI（1280x720 基准）----
 #: 头像弹出的二级菜单（跟随点击行浮动，故纵向覆盖整片）
 PROFILE_MENU_ROI = (2, 50, 434, 639)
 #: 「权限等级」图标：名片页独有，作为「名片已打开」的判据
@@ -70,7 +72,8 @@ ADD_FRIEND_TEXTS = ("申请好友", "申請好友")
 #: 「查看个人名片」菜单项文案（各语言）
 VIEW_PROFILE_TEXTS = ("查看个人名片", "查看個人名片")
 #: 「已发送好友申请」提示文案（各语言）
-SENT_TOAST_TEXTS = ("已发送好友申请", "已傳送好友申請")
+SENT_TOAST_TEXTS = ("已发送好友申请", "好友申请已发送", "已傳送好友申請", "已發送好友申請", "好友申請已發送", "好友申請已傳送")
+FULL_TOAST_TEXTS = ("好友列表已满", "好友列表已滿", "好友清單已滿")
 #: 名片页图标匹配阈值
 PROFILE_ICON_THRESHOLD = 0.8
 #: 文案正则缓存，避免每帧重复编译
@@ -93,17 +96,25 @@ class BatchAddFriendsProfileMixin:
     CFG_REQUIRE_WAR_ECHO = "要求战争回响增辉"
     CFG_MAX_ATTEMPTS = "最多判定人数"
 
-    def _profile_config_defaults(self):
-        """名片筛选模式的默认值与说明，由宿主任务在 ``__init__`` 里合并。"""
-        return (
-            {self.CFG_MAX_ATTEMPTS: 30},
-            {
-                self.CFG_MAX_ATTEMPTS: (
-                    "判定过多少个陌生人就停止（含添加成功与被拒绝）。\n"
-                    "名片筛选比快速模式慢很多，用它避免任务时间无限拖长。"
-                ),
-            },
+    DEFAULT_PROFILE_ATTEMPTS = 30
+    MAX_PROFILE_ATTEMPTS = 999
+
+    def _configure_profile_attempts(self):
+        """两个名片筛选入口使用同一份范围和界面说明。"""
+        tw = getattr(getattr(self._app, 'locale', None), 'name', lambda: '')() == 'zh_TW'
+        self.config_type[self.CFG_MAX_ATTEMPTS] = {'min': -1, 'max': self.MAX_PROFILE_ATTEMPTS}
+        self.config_description[self.CFG_MAX_ATTEMPTS] = (
+            '名片篩選時，-1 不限判定人數，0 跳過添加，正數為本輪最多判定的人數。\n'
+            '未通過篩選也計入。發送申請仍受「最大添加數量」限制。' if tw else
+            '名片筛选时，-1 不限判定人数，0 跳过添加，正数为本轮最多判定的人数。\n'
+            '未通过筛选也计入。发送申请仍受「最大添加数量」限制。'
         )
+
+    def _profile_attempt_limit(self, options):
+        value = options.get(self.CFG_MAX_ATTEMPTS, self.DEFAULT_PROFILE_ATTEMPTS)
+        if type(value) is not int or not -1 <= value <= self.MAX_PROFILE_ATTEMPTS:
+            raise ValueError(self.CFG_MAX_ATTEMPTS)
+        return None if value == -1 else value
 
     # ---------- 名片页识别 ----------
 
@@ -198,9 +209,9 @@ class BatchAddFriendsProfileMixin:
 
     def friend_request_sent(self):
         """是否出现「已发送好友申请」提示。"""
-        return bool(
-            self.ocr(box=self._roi(PROFILE_SENT_TOAST_ROI), match=self._profile_texts(SENT_TOAST_TEXTS), threshold=0.7)
-        )
+        boxes = self.ocr(box=self._roi(PROFILE_SENT_TOAST_ROI), log=False, threshold=0.7)
+        text = ''.join(''.join(b.name.split()) for b in sorted(boxes, key=lambda b: b.x))
+        return bool(match_label(text.strip('。！!'), SENT_TOAST_TEXTS))
 
     def _profile_texts(self, texts):
         """把多语言文案编译成 ``re.Pattern``，供宿主 OCR 的 ``match`` 参数使用。"""
@@ -251,13 +262,15 @@ class BatchAddFriendsProfileMixin:
     def add_strangers_by_profile(self):
         """名片筛选模式主循环。"""
         max_count = int(self.config.get(self.CFG_MAX_COUNT, 20))
-        max_attempts = int(self.config.get(self.CFG_MAX_ATTEMPTS, 30) or 0)
+        max_attempts = self._profile_attempt_limit(self.config)
+        if max_attempts == 0:
+            return 0
         added = 0
         attempts = 0
         rejected_rows = set()
 
         while added < max_count and not self.exit_is_set():
-            if max_attempts and attempts >= max_attempts:
+            if max_attempts is not None and attempts >= max_attempts:
                 self.log_info(f"已判定 {attempts} 人，达到上限，停止")
                 break
 
@@ -327,7 +340,7 @@ class BatchAddFriendsProfileMixin:
             if key in rejected_rows:
                 continue
             row_center_y = int(box.y + box.height / 2)
-            # 头像列：MaaEnd 列表里头像在左侧约 x=120（1280 基准）
+            # 头像列：列表里头像在左侧约 x=120（1280 基准）
             avatar = self.box_of_screen_scaled(
                 BASE_WIDTH, BASE_HEIGHT, AVATAR_X, 0, width_original=1, height_original=1
             )

@@ -21,7 +21,7 @@
 3. 按上面两条逻辑算出目标备注 → 点开好友资料 → 点「备注」→ 清空并粘贴 → 确认 → 返回；
 4. 处理完一屏就滚动，列表到底即结束。
 
-坐标按 **1280x720** 标定（与 MaaEnd 一致），运行时按 ``screen_width / 1280`` 等比
+坐标按 **1280x720** 标定，运行时按 ``screen_width / 1280`` 等比
 换算 ROI 与模板，1080P 同样可用。OCR 文案只写简体中文。
 """
 
@@ -30,7 +30,8 @@ from typing import ClassVar
 from qfluentwidgets import FluentIcon
 
 from src.tasks.mixin.common import Common
-from src.tasks.onetime.FriendVisitAdvanced import FriendVisitAdvancedMixin
+from src.tasks.onetime.FriendVisitAdvanced import CLUE_AVAILABLE_OFFSET, FriendVisitAdvancedMixin
+from src.tasks.onetime.remark_values import remark_values, skip_remark
 
 VISIT_TEMPLATE_DIR = "friend_visit"
 
@@ -253,15 +254,13 @@ class BatchRemarkFriendsTask(FriendVisitAdvancedMixin, Common):
     def remark_target(row, add_text="", update_text=""):
         """按两条逻辑给出该好友的目标备注；返回空串表示这位好友跳过。"""
         current = (row.get("remark_text") or "").strip()
-        if not row.get("remark"):
-            return add_text
-        if current and current in (add_text, update_text):
+        if skip_remark(current, add_text, update_text):
             return ""
-        return update_text
+        return remark_values(update_text if row.get('remark') else add_text)[0]
 
     def row_clue_available(self, row):
-        """行内是否带「可情报交流」标记（MaaEnd ClueExchangeAvailable）。"""
-        region = self.adv_offset_box(row["enter"], self.CLUE_AVAILABLE_OFFSET)
+        """行内是否带「可情报交流」标记。"""
+        region = self.adv_offset_box(row["enter"], CLUE_AVAILABLE_OFFSET)
         return self.adv_find_one(f"{VISIT_TEMPLATE_DIR}/ClueExchangeAvailable.png", region) is not None
 
     # ---------- 单个好友 ----------

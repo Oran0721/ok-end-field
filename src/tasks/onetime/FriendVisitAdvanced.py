@@ -1,31 +1,31 @@
-"""高级好友拜访（移植自 MaaEnd ``VisitFriends``）。
+"""高级好友拜访（流程和模板来源见第三方组件声明）。
 
 「收信用」原拜访分支保持不变；本模块只在开启高级开关后替换拜访阶段，
-识别方式与 MaaEnd 一致，未自造参数：
+识别区域与模板参照以下上游资源。
 
 - 列表与选友：``assets/resource/pipeline/VisitFriends/{Main,MenuScan,Recognition}.json``
 - 进船与访客终端：``assets/resource/pipeline/VisitFriends/Exectue.json``
 - 模板：``assets/resource/image/VisitFriends/``（已落到 ``assets/templates/friend_visit/``）
 
-与原分支的差别（也就是「抄」过来的东西）：
+本分支的处理方式如下。
 
 1. 以列表右上角的「助力剩余次数 / 线索交换剩余次数」决定何时停止，
    不再假设固定 5 次；
 2. 进船后走「访客终端」：接待室线索交换 + 总控中枢 / 制造舱 / 培养舱助力，
-   每个动作成功后用 MaaEnd 的结算文案（额外奖励 / 心情恢复 / 制造加速）确认；
+   每个动作成功后用结算文案（额外奖励 / 心情恢复 / 制造加速）确认；
 3. 支持「只拜访有备注的好友」与「优先拜访名单」（名单按好友名子串匹配）；
 4. 支持「快速拜访下一位」，连续拜访时不必每次退回列表；
 5. 列表到底用「静帧相似度」判定，滚动后画面稳定再比，避免惯性误判。
 
 坐标
 ----
-所有 ROI 与偏移都按 **1280x720** 标定（MaaEnd 原值），运行时按当前分辨率等比
+所有 ROI 与偏移都按 **1280x720** 标定，运行时按当前分辨率等比
 换算：ROI 交给 ``box_of_screen_scaled``，模板按 ``screen_width / 1280`` 缩放后再
 匹配，因此 1080P 同样可用。
 
 语种
 ----
-OCR 文案只写简体中文（上游 MaaEnd 的多语种表未移植）。其它语种界面请继续使用
+OCR 文案只写简体中文。其它语种界面请继续使用
 原拜访分支。
 """
 
@@ -50,7 +50,7 @@ VISIT_TEMPLATE_DIR = "friend_visit"
 #: 通用场景模板子目录
 SCENE_TEMPLATE_DIR = "scene_manager"
 
-#: 模板匹配阈值（MaaEnd 原值）
+#: 模板匹配阈值
 THRESHOLD = 0.9
 
 # ---- 列表页(1280x720) ----
@@ -62,7 +62,7 @@ MENU_LIST_ROI = (880, 0, 400, 720)
 ON_FRIEND_LIST_ROI = (0, 0, 191, 136)
 #: 好友列表滚动区域
 LIST_REGION_ROI = (46, 114, 1052, 498)
-#: 行内「进船」按钮所在竖条（MaaEnd 原值 [-180,135,180,460]，右锚）
+#: 行内「进船」按钮所在竖条（[-180,135,180,460]，右锚）
 ENTER_BUTTON_ROI = (1100, 135, 180, 460)
 #: 由进船按钮反推好友名框：dx,dy,dw,dh
 NAME_OFFSET = (-1069, -29, 218, 5)
@@ -70,7 +70,7 @@ NAME_OFFSET = (-1069, -29, 218, 5)
 ROW_ENTER_OFFSET = (956, -18, 33, 106)
 #: 行内「可线索交换」标记搜索框（相对进船按钮）
 CLUE_AVAILABLE_OFFSET = (-10, -20, 70, 50)
-#: 右上角次数图标区域（MaaEnd 原值 [-230,0,230,130]）
+#: 右上角次数图标区域（[-230,0,230,130]）
 COUNTS_ROI = (1050, 0, 230, 130)
 #: 次数数字相对图标的偏移
 COUNT_NUMBER_OFFSET = (0, 0, 25, 0)
@@ -82,9 +82,9 @@ SHIP_ESC_ROI = (0, 0, 100, 100)
 TERMINAL_HINT_ROI = (10, 200, 230, 200)
 #: 访客终端标题
 TERMINAL_TITLE_ROI = (0, 0, 200, 70)
-#: 「快速拜访下一位」提示（MaaEnd 原值 [-400,70,400,90]，右锚）
+#: 「快速拜访下一位」提示（[-400,70,400,90]，右锚）
 QUICK_VISIT_ROI = (880, 70, 400, 90)
-#: 快速拜访提示上的线索交换标记（MaaEnd 原值 [-230,80,60,70]，右锚）
+#: 快速拜访提示上的线索交换标记（[-230,80,60,70]，右锚）
 QUICK_VISIT_CLUE_ROI = (1050, 80, 60, 70)
 
 # ---- 好友详情（点进船按钮后弹出）----
@@ -92,7 +92,7 @@ QUICK_VISIT_CLUE_ROI = (1050, 80, 60, 70)
 FRIEND_CLUE_ROI = (312, 316, 658, 172)
 #: 详情页三舱助力图标
 FRIEND_DETAIL_ROI = (700, 280, 300, 150)
-#: 详情页可助力舱室模板（MaaEnd 原图）
+#: 详情页可助力舱室模板
 DETAIL_ASSIST_TEMPLATES = (
     "DetailControlNexusAssist.png",
     "DetailMFGCabinAssist.png",
@@ -119,7 +119,7 @@ ASSIST_FULL_TEXT_ROI = (480, 290, 800, 270)
 # ---- OCR 文案（仅简体中文）----
 TEXT_FRIEND_NAME = re.compile(r"#")
 #: 好友详情页「情报交流进行中」
-#: MaaEnd ``ExpendableRecognition`` 的 key 归一化，必须照抄，
+#: 提取「昵称#编号」作为统一标识，
 #: 否则同一个人「带备注 / 不带备注」会被当成两个人重复拜访。
 ROW_KEY_PATTERN = re.compile(r"(?:[（(])?([^（（）)]*#\d+)")
 #: 备注标记：好友名里出现括号即视为已有备注
@@ -129,12 +129,12 @@ REMARK_TEXT_PATTERN = re.compile(r"[（(]([^（）()]*)[）)]")
 #: 名单分隔符
 NAME_SPLIT_PATTERN = re.compile(r"[,，;；、\s]+")
 
-#: 列表到底的静帧相似度阈值（MaaEnd 原值 0.98）
+#: 列表到底的静帧相似度阈值（0.98）
 LIST_COMPLETE_THRESHOLD = 0.98
 
 
 class FriendVisitAdvancedMixin:
-    """MaaEnd 式好友拜访。需要与 BaseTask 子类混入，且任务类提供日志/配置能力。"""
+    """高级好友拜访。需要与 BaseTask 子类混入，且任务类提供日志/配置能力。"""
 
     #: 助力舱室可选项
     ASSIST_NEXUS = "总控中枢"
@@ -306,7 +306,7 @@ class FriendVisitAdvancedMixin:
         return self.adv_in_friend_list() and self.adv_wait_list_loaded()
 
     def adv_reopen_friend_list(self):
-        """重置列表状态后重新进入（对应 MaaEnd 的 RemarkFallbackReopen）。"""
+        """重置列表状态后重新进入。"""
         self._list_snapshot = None
         self.ensure_main()
         return self.adv_enter_friend_list()
@@ -372,13 +372,13 @@ class FriendVisitAdvancedMixin:
         return None
 
     def adv_scroll_list(self):
-        """滚动列表。MaaEnd 要求松手后等画面冻结，否则静帧判定会失败。"""
+        """滚动列表。松手后需等画面冻结，否则静帧判定会失败。"""
         self.scroll_relative(0.5, 0.6, -3)
         self.sleep(0.6)
         self.wait_ui_stable(stable_time=0.4, max_wait=2, refresh_interval=0.3)
 
     def adv_list_at_bottom(self):
-        """与上一次快照比较列表区域，静止即认为到底（MaaEnd ListCompleteRecognition）。"""
+        """与上一次快照比较列表区域，静止即认为到底。"""
         frame = self.frame
         if frame is None:
             return False
@@ -429,7 +429,7 @@ class FriendVisitAdvancedMixin:
                 if not self.adv_quick_visit_next(targets):
                     break
         finally:
-            # 出船/换人后列表必然不在尽头，清空静帧快照（MaaEnd attach.ready=false）
+            # 出船/换人后列表必然不在尽头，清空静帧快照
             self._list_snapshot = None
         self.adv_leave_ship()
         return True
@@ -453,7 +453,7 @@ class FriendVisitAdvancedMixin:
         return False
 
     def adv_friend_has_activity(self, targets):
-        """好友详情页：有情报交流进行中，或所选舱室可助力（MaaEnd VisitFriendsCheckAssist）。"""
+        """好友详情页：有情报交流进行中，或所选舱室可助力。"""
         if (
             self.adv_find_text(self.adv_box(FRIEND_CLUE_ROI), self.lang.friend_mixin.clue_exchange_in_progress, 0.6)
             is not None
@@ -489,7 +489,7 @@ class FriendVisitAdvancedMixin:
         )
 
     def adv_open_guest_terminal(self):
-        """Alt+点「打开访客终端」，最多三轮（MaaEnd RepeatUntilFoundAction）。"""
+        """Alt+点「打开访客终端」，最多三轮。"""
         for _ in range(3):
             hint = self.adv_find_text(self.adv_box(TERMINAL_HINT_ROI), self.lang.friend_mixin.terminal_open_hint, 0.6)
             if hint is None:
@@ -511,7 +511,7 @@ class FriendVisitAdvancedMixin:
         return False
 
     def adv_terminal_actions(self, targets):
-        """MaaEnd 的 SubTask(continue=true)：任何一项失败都不要中断。"""
+        """依次尝试各项助力，单项失败时继续执行下一项。"""
         actions = [("情报交流", self.adv_exchange_clue)]
         for target in targets:
             actions.append((f"{target}助力", lambda t=target: self.adv_assist(t)))
@@ -570,7 +570,7 @@ class FriendVisitAdvancedMixin:
                     done = True
             return done
         if target == self.ASSIST_GROWTH:
-            # 培养舱在右侧屏幕外，先左滑（MaaEnd 原值 1000,500 -> 600,500）
+            # 培养舱在右侧屏幕外，先左滑（1000,500 -> 600,500）
             self.smooth_drag((1000 / BASE_WIDTH, 500 / BASE_HEIGHT), (600 / BASE_WIDTH, 500 / BASE_HEIGHT))
             self.sleep(0.8)
             return self.adv_assist_card(
@@ -616,7 +616,7 @@ class FriendVisitAdvancedMixin:
             hint = self.adv_find_text(self.adv_box(QUICK_VISIT_ROI), self.lang.friend_mixin.quick_visit, 0.55)
             if hint is None:
                 return False
-            # 未勾选任何助力时，MaaEnd 还要求提示上带线索交换标记
+            # 未勾选任何助力时，还需确认提示上带线索交换标记
             if not targets and (
                 self.adv_find_one(
                     f"{VISIT_TEMPLATE_DIR}/QuickNextClueExchangeAvailable.png", self.adv_box(QUICK_VISIT_CLUE_ROI)
@@ -663,7 +663,7 @@ class FriendVisitAdvancedMixin:
     def adv_match(self, relative_path, box, threshold=THRESHOLD):
         """在 box 内做模板匹配，返回屏幕坐标 Box 列表（多命中时按行优先）。
 
-        720P 下对 MaaEnd 的绿幕抠图模板改走掩码匹配：这类模板图标外圈是纯绿
+        720P 下对绿幕抠图模板改走掩码匹配：这类模板图标外圈是纯绿
         （``WorldMenu.png`` 里 65.9% 是绿幕），朴素的 ``TM_CCOEFF_NORMED`` 会把
         绿幕一起算进相关性，实测 1280x720 只有 0.77，够不到 0.9 阈值；排除绿幕后
         同一帧同一位置能到 0.998。逻辑与 ``green_screen_mask_patch`` 一致，

@@ -1,8 +1,10 @@
 import unittest
+from types import SimpleNamespace
 
+import numpy as np
 from ok.feature.Box import Box
 
-from src.tasks.onetime.BatchRemarkFriendsTask import BatchRemarkFriendsTask
+from src.tasks.onetime.BatchRemarkFriendsTask import VISIT_TEMPLATE_DIR, BatchRemarkFriendsTask
 
 
 class _RemarkHarness(BatchRemarkFriendsTask):
@@ -110,6 +112,40 @@ class TestPickRowToRemark(unittest.TestCase):
         row["text"] = f"（昵称）甲#1（{UPDATE}）"
         task = _RemarkHarness([row])
         self.assertIsNone(task.pick_row_to_remark(set(), False, ADD, UPDATE))
+
+
+class TestClueAvailability(unittest.TestCase):
+    def setUp(self):
+        self.task = object.__new__(BatchRemarkFriendsTask)
+        self.task._executor = SimpleNamespace(
+            frame=np.zeros((720, 1280, 3), dtype=np.uint8), method=SimpleNamespace(width=1280, height=720)
+        )
+
+    def _place(self, name, x, y):
+        template = self.task.adv_load_template(f"{VISIT_TEMPLATE_DIR}/{name}.png")
+        self.assertIsNotNone(template)
+        height, width = template.shape[:2]
+        self.task.frame[y : y + height, x : x + width] = template
+
+    def test_filter_matches_only_the_marked_row_in_the_scan_area(self):
+        for y in (162, 266, 579):
+            self._place("EnterButton", 1176, y)
+        self._place("ClueExchangeAvailable", 1205, 257)
+        self._place("ClueExchangeAvailable", 1205, 570)
+        self.task.ocr = lambda box, **kwargs: [Box(box.x, box.y, 80, 18, 0.99, f"Example#{box.y}")]
+
+        # The last icon is visible but its entry button extends past the scan area.
+        rows = self.task.adv_scan_rows()
+        self.assertCountEqual([row["enter"].y for row in rows], [162, 266])
+        row, target = self.task.pick_row_to_remark(set(), True, ADD, UPDATE)
+        self.assertEqual((row["enter"].y, target), (266, ADD))
+        visited = {row["key"]}
+        self.assertIsNone(self.task.pick_row_to_remark(visited, True, ADD, UPDATE))
+        other, _ = self.task.pick_row_to_remark(visited, False, ADD, UPDATE)
+        self.assertEqual(other["enter"].y, 162)
+
+    def test_clipped_region_smaller_than_icon_is_not_eligible(self):
+        self.assertFalse(self.task.row_clue_available({"enter": Box(1275, 718, 30, 30)}))
 
 
 class TestRemarkSetting(unittest.TestCase):

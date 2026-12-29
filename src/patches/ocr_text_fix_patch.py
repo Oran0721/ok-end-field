@@ -311,4 +311,16 @@ def install_ocr_text_fix_patch():
 
     OCR.fix_match_regex = patched_fix_match_regex
 
+    # 所有 OCR 后端在这里汇合。只有原规则未命中时才比较当前帧已通过置信度筛选的文本框。
+    from src.core.ocr_match import fallback_ocr_boxes
+
+    original_ocr_boxes = OCR._ocr_boxes
+
+    def patched_ocr_boxes(self, rows, box, match, scale_factor, threshold):
+        hits, boxes = original_ocr_boxes(self, rows, box, match, scale_factor, threshold)
+        if match and not hits:
+            hits = fallback_ocr_boxes(boxes, match)
+        return hits, boxes
+
+    OCR._ocr_boxes = patched_ocr_boxes
     _PATCH_INSTALLED = True

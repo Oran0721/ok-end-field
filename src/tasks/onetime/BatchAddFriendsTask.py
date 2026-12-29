@@ -5,19 +5,13 @@
 **快速模式**（默认，原有实现，保持不变）
     只看列表右侧是否出现「添加好友」按钮，见到就点，不判断对方是谁。
 
-**名片筛选模式**（移植自 MaaEnd ``BatchAddFriends`` 陌生人筛选）
+**名片筛选模式**（按陌生人名片筛选）
     逐人进名片页读权限等级 / 四号谷地等级 / 武陵等级 / 战争回响增辉，
     全部满足才发送申请。更精确，但每人都要多几次点击与识别，慢得多。
 
 流程（两种模式共用的入口部分）：
 
-1. 大世界左上角菜单按钮做模板匹配，**Alt + 左键**打开菜单；
-2. 菜单总列表里 OCR「好友」并点击；
-3. 好友页面顶部标签行里 OCR「添加好友」标签并点击；
-4. 之后按所选模式走各自的添加流程。
-
-如果用户已经手动停在「添加好友」页或好友列表，任务会直接进入添加流程，**绝不退回大世界**，
-避免把用户所在的页面退出去。
+共用好友导航从当前页面进入添加页，确认页签后再分派添加模式。
 
 坐标
 ----
@@ -32,6 +26,7 @@ import cv2
 from qfluentwidgets import FluentIcon
 
 from src.tasks.mixin.common import Common
+from src.tasks.onetime.friend_navigation import FriendNavigationMixin
 from src.tasks.onetime.BatchAddFriendsProfile import BatchAddFriendsProfileMixin
 
 #: 识别失败时保存现场截图的目录（不进 screenshots/，那个目录每次启动会被清空）
@@ -41,11 +36,7 @@ DIAGNOSTIC_DIR = "diagnostics/batch_add_friends"
 BASE_WIDTH = 1280
 BASE_HEIGHT = 720
 
-# ---- MaaEnd 原始 ROI（1280x720 基准，负值表示从右/下边缘算）----
-#: 大世界菜单按钮（MaaEnd 原值 [-200,0,200,200]，右锚 → 1080）
-WORLD_MENU_ROI = (1080, 0, 200, 200)
-#: 菜单总列表（MaaEnd 原值 [-400,0,400,720]，右锚 → 880），里面有「好友」项
-MENU_LIST_ROI = (880, 0, 400, 720)
+# ---- 列表 ROI（1280x720 基准，负值表示从右/下边缘算）----
 #: 陌生人列表右侧区域，每个条目「添加好友」按钮所在列
 LIST_ROI = (1100, 100, 180, 575)
 #: 「换一批」按钮
@@ -56,10 +47,6 @@ FRIEND_FULL_ROI = (481, 108, 304, 29)
 ADD_PAGE_TITLE_ROI = (0, 0, 320, 70)
 #: 标题兜底区：分辨率/UI 缩放变化时标题会漂移，放宽到左上角更大的范围再找一次
 ADD_PAGE_TITLE_WIDE_ROI = (0, 0, 640, 140)
-#: 好友列表页左上角识别区（与 FriendVisitAdvanced 一致，用 OnFriendList.png 判定）
-ON_FRIEND_LIST_ROI = (0, 0, 191, 136)
-#: 好友页面顶部标签行，里面有「添加好友」标签（与 FriendVisitAdvanced 使用同一行）
-ADD_TAB_ROI = (350, 0, 620, 80)
 #: 顶部标签行里「+」标签被选中时的位置（模板判定，语言无关）
 ADD_TAB_SELECTED_ROI = (620, 0, 160, 100)
 #: 右下角「換一批 / 换一批」按钮的位置（模板判定，语言无关）
@@ -69,10 +56,6 @@ LIST_REGION_ROI = (46, 114, 1052, 498)
 
 #: 模板根目录
 TEMPLATE_ROOT = os.path.join("assets", "templates")
-#: 大世界菜单按钮模板
-WORLD_MENU_TEMPLATES = ("scene_manager/WorldMenu.png",)
-#: 已在好友列表页的判定模板（MaaEnd 同款，已验证可靠）
-ON_FRIEND_LIST_TEMPLATE = "friend_visit/OnFriendList.png"
 #: 添加好友页判定模板：选中的「+」标签（黄色高亮，语言无关）
 ADD_TAB_SELECTED_TEMPLATE = "batch_add_friends/AddTabSelected.png"
 #: 添加好友页判定模板：右下角「換一批」按钮（语言无关）
@@ -87,7 +70,7 @@ MAX_EMPTY_BATCHES = 3
 LIST_COMPLETE_THRESHOLD = 0.98
 
 
-class BatchAddFriendsTask(BatchAddFriendsProfileMixin, Common):
+class BatchAddFriendsTask(FriendNavigationMixin, BatchAddFriendsProfileMixin, Common):
     """陌生人推荐批量发送好友申请。"""
 
     CFG_MAX_COUNT = "最大添加数量"
@@ -114,7 +97,7 @@ class BatchAddFriendsTask(BatchAddFriendsProfileMixin, Common):
                 self.CFG_WULING_MIN: 0,
                 self.CFG_WULING_MAX: 99,
                 self.CFG_REQUIRE_WAR_ECHO: False,
-                self.CFG_MAX_ATTEMPTS: 30,
+                self.CFG_MAX_ATTEMPTS: self.DEFAULT_PROFILE_ATTEMPTS,
             }
         )
         self.config_type[self.CFG_BATCH_LIMIT] = {"min": 0, "max": 200}
@@ -122,7 +105,7 @@ class BatchAddFriendsTask(BatchAddFriendsProfileMixin, Common):
             self.config_type[key] = {"min": 0, "max": 60}
         for key in (self.CFG_VALLEY_MIN, self.CFG_VALLEY_MAX, self.CFG_WULING_MIN, self.CFG_WULING_MAX):
             self.config_type[key] = {"min": 0, "max": 99}
-        self.config_type[self.CFG_MAX_ATTEMPTS] = {"min": 0, "max": 999}
+        self._configure_profile_attempts()
         self.config_description.update(
             {
                 self.CFG_MAX_COUNT: "达到数量后自动停止。",
@@ -141,44 +124,21 @@ class BatchAddFriendsTask(BatchAddFriendsProfileMixin, Common):
                 self.CFG_WULING_MIN: "武陵建设等级下限（含）。地区未解锁时不做该项判定。",
                 self.CFG_WULING_MAX: "武陵建设等级上限（含）。",
                 self.CFG_REQUIRE_WAR_ECHO: "开启后只添加名片上带「战争回响增辉」标识的玩家。",
-                self.CFG_MAX_ATTEMPTS: (
-                    "判定过多少个陌生人就停止（含添加成功与被拒绝）。\n"
-                    "名片筛选比快速模式慢很多，用它避免任务时间无限拖长。0 表示不限制。"
-                ),
             }
         )
         self._template_cache = {}
         self._list_snapshot = None
 
     def run(self):
+        if not self.config.get(self.CFG_FAST_MODE, True) and self._profile_attempt_limit(self.config) == 0:
+            self.log_info('最多判定人数为 0，跳过名片筛选和好友申请。')
+            return
         self._template_cache = {}
         self._list_snapshot = None
         self.log_info(f"当前分辨率 {self.screen_width}x{self.screen_height}，好友坐标按 1280x720 等比换算")
-        # 优先：用户可能已手动停在「添加好友」页。能确认就直接开加，绝不再把页面退出去。
-        if self.on_add_page():
-            self.log_info(self.tr("检测到已在「添加好友」页面，直接进入添加流程"))
-            self._dispatch_add()
-            return
-        # 已停在好友相关界面（但不是添加页）：尽量在其内部点进「添加好友」，绝不退回大世界。
-        if self.on_friend_page() and self.enter_friend_add_page(allow_ensure_main=False):
-            self._dispatch_add()
-            return
-        # 前面都失败：可能只是画面还在切换（进页面有转场/加载），先等一帧重新判一次，
-        # 确实不在好友界面附近才退回大世界，避免把用户手动停留的页面退出去。
-        self.wait_ui_stable(stable_time=0.5, max_wait=3, refresh_interval=0.3)
-        self.sleep(1.0)
-        if self.on_add_page():
-            self.log_info(self.tr("检测到已在「添加好友」页面，直接进入添加流程"))
-            self._dispatch_add()
-            return
-        if self.on_friend_page() and self.enter_friend_add_page(allow_ensure_main=False):
-            self._dispatch_add()
-            return
-        # 都认不出来：先存现场截图并打印关键区域 OCR（便于定位），再退回大世界。
-        self.dump_detection_state("add_page_not_recognized")
-        self.ensure_main(time_out=60)
-        if not self.enter_friend_add_page(allow_ensure_main=True):
-            self.log_error(self.tr("未能进入「好友 → 添加好友」页面，已停止"))
+        if not self.enter_friend_add_page():
+            self.dump_detection_state('add_page_not_recognized')
+            self.log_error(self.tr('未能进入「好友 → 添加好友」页面，已停止'))
             return
         self._dispatch_add()
 
@@ -194,81 +154,7 @@ class BatchAddFriendsTask(BatchAddFriendsProfileMixin, Common):
     # ---------- 场景导航 ----------
 
     def enter_friend_add_page(self, allow_ensure_main=True):
-        """从当前界面一路走到「好友 → 添加好友」。
-
-        界面可能还在切换（加载、剧情、弹窗），单轮什么都匹配不到时不要立刻放弃：
-        先等画面稳定，再尝试退回大世界重走一遍。``allow_ensure_main`` 为 False 时
-        （例如用户已手动停在好友界面）绝不主动退回大世界，避免把用户所在的页面退出去。
-
-        「添加好友」标签用 OCR 认文字而不是模板匹配：模板是 21x24 的小图标，阈值 0.8
-        经常匹配不上（实测 OCR 置信度 0.88~1.00 稳定得多）。
-        """
-        for attempt in range(6):
-            if self.on_add_page():
-                return True
-            # 已在好友列表页：只需要点顶部「添加好友」标签，别再去动大世界菜单。
-            if self.on_friend_list():
-                tab = self.find_add_tab()
-                if tab is not None:
-                    self.log_info(self.tr("点击「添加好友」标签"))
-                    self.click_box(tab, after_sleep=1.2)
-                    continue
-                # 在好友列表里却没找到标签：多半是画面还在切换
-                self.log_info(self.tr("未识别到「添加好友」标签，等待界面稳定后重试"))
-                self.wait_ui_stable(stable_time=0.5, max_wait=3, refresh_interval=0.3)
-                self.sleep(0.8)
-                continue
-            # 不在好友列表：依次尝试菜单里的「好友」→ 打开大世界菜单
-            friend = self.find_friend_menu_item()
-            if friend is not None:
-                self.log_info(self.tr("点击菜单里的「好友」"))
-                self.click_box(friend, after_sleep=1.2)
-                continue
-            if self.open_world_menu():
-                continue
-            # 三个候选都没匹配到：界面可能还没就绪，或卡在别的弹窗里
-            if attempt >= 2 and allow_ensure_main:
-                self.log_info(self.tr("未识别到好友入口，先返回大世界再重试"))
-                self.ensure_main(time_out=60)
-            else:
-                self.log_info(self.tr("未识别到好友入口，等待界面稳定后重试"))
-                self.wait_ui_stable(stable_time=0.5, max_wait=3, refresh_interval=0.3)
-                self.sleep(0.8)
-        return self.on_add_page()
-
-    def on_friend_page(self):
-        """粗略判断当前是否停在好友相关界面（好友列表 / 添加好友等子页）。
-
-        命中说明用户已经手动进到了好友界面，此时不应再调用 ``ensure_main`` 退出去。
-        好友列表模板偶发不命中（缩放/HDR/画面切换），所以顶部标签行能 OCR 到
-        「添加好友」时也算在好友界面里。
-        """
-        if self.on_friend_list():
-            return True
-        return self.find_add_tab() is not None
-
-    def on_friend_list(self):
-        """是否已在好友列表页：用 MaaEnd 同款 ``OnFriendList.png`` 判定。"""
-        return self.find_template(ON_FRIEND_LIST_ROI, (ON_FRIEND_LIST_TEMPLATE,)) is not None
-
-    def find_add_tab(self):
-        """在好友页面顶部标签行找「添加好友」标签，返回命中框或 None。"""
-        results = self.ocr(box=self._roi(ADD_TAB_ROI), match=self.lang.friend_mixin.friends_add_title, threshold=0.7)
-        return results[0] if results else None
-
-    def open_world_menu(self):
-        """大世界菜单按钮：Alt + 左键打开菜单。"""
-        position = self.find_template(WORLD_MENU_ROI, WORLD_MENU_TEMPLATES)
-        if position is None:
-            return False
-        self.send_key_down("alt")
-        try:
-            self.click(position[0], position[1])
-        finally:
-            # Alt 必须抬起，否则后续按键全变成 Alt 组合键
-            self.send_key_up("alt")
-        self.sleep(1.5)
-        return True
+        return self.enter_friend_page('add', allow_back=allow_ensure_main) and self.on_add_page()
 
     def on_add_page(self):
         """是否已在「添加好友」页。
@@ -322,10 +208,6 @@ class BatchAddFriendsTask(BatchAddFriendsProfileMixin, Common):
                 self.log_warning(f"{name} 模板匹配异常：{exc}")
                 continue
             self.log_warning(f"{name} 模板命中：{hit}")
-
-    def find_friend_menu_item(self):
-        results = self.ocr(box=self._roi(MENU_LIST_ROI), match=self.lang.friend_mixin.menu_friend, threshold=0.7)
-        return results[0] if results else None
 
     # ---------- 陌生人批量添加 ----------
 
