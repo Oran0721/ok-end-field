@@ -7,6 +7,7 @@ from typing import ClassVar
 
 from ok import TaskDisabledException
 
+from src.core.BattleConfig import KEY_COMBAT_720P
 from src.core.learning.policy import without_learning
 from src.core.sequence_parser import parse_int_sequence, parse_sequence
 from src.data.FeatureList import FeatureList as fL
@@ -811,10 +812,18 @@ class BattleTask(Common, MapMixin, ZipLineMixin, BattleMixin):
                     self.log_info("入场按钮仍在，重试入场")
                     self.click(button, after_sleep=0.5)
 
-            if not self.to_battle(transition_recovery=retry_transition):
+            # 普通协议空间共用一轮战斗和找出口的时间预算，领取和理智核算仍由本任务负责。
+            reward_open = (
+                self.get_battle_config(KEY_COMBAT_720P, False) is True
+                and not self.battle_ctx.is_extra_mode and not self.battle_ctx.no_battle
+                and not is_world_map_text(self.lang, self.battle_ctx.category_name, STAGE_CATEGORY_ENERGY_POOLING)
+            )
+            if reward_open:
+                if not self.to_battle(transition_recovery=retry_transition, fight_to_reward=True):
+                    return False
+            elif not self.to_battle(transition_recovery=retry_transition):
                 return False
-            # 移至奖励发放点，按下 F
-            if not self.to_end():
+            elif not self.to_end():
                 self.log_info("未发现奖励领取点")
                 return False
 
@@ -823,8 +832,10 @@ class BattleTask(Common, MapMixin, ZipLineMixin, BattleMixin):
                 self.battle_ctx.extra_run_count += 1
             else:
                 # 在『有可领取的奖励』页面上领取奖励
-                self.battle_ctx.left_ticket = self.get_claim()
-                #
+                remaining = self.get_claim(reward_open=True) if reward_open else self.get_claim()
+                if remaining is None:
+                    return False
+                self.battle_ctx.left_ticket = remaining
                 if self.battle_ctx.left_ticket <= 0:
                     # 一个循环：先等『离开战斗』按钮出现，出现后点击，再等按钮消失
                     left_battle_deadline = self.active_time() + 15
@@ -963,15 +974,17 @@ class BattleTask(Common, MapMixin, ZipLineMixin, BattleMixin):
         return True
 
     @without_learning("battle")
-    def to_battle(self, transition_recovery=None):
+    def to_battle(self, transition_recovery=None, *, fight_to_reward=False):
+        self.wait_pop_up(time_out=4)
         if not is_world_map_text(self.lang, self.battle_ctx.category_name, STAGE_CATEGORY_ENERGY_POOLING):
-            self.wait_pop_up(time_out=4)
             if not self.wait_battle_space(transition_recovery=transition_recovery):
                 return False
             if not self.start_touch_challenge():
                 return False
-        else:
-            self.wait_pop_up(time_out=4)
+            if fight_to_reward:
+                from src.combat_720p import combat
+
+                return combat.fight_to_reward(self)
         return self.auto_battle(no_battle=self.battle_ctx.no_battle)
 
     @without_learning("post_battle")
@@ -1224,7 +1237,7 @@ class BattleTask(Common, MapMixin, ZipLineMixin, BattleMixin):
                 return found
         return None
 
-    def get_claim(self):
+    def get_claim(self, *, reward_open=False) -> int | None:
         """
         执行一次领奖操作，并返回剩余理智。
 
@@ -1235,14 +1248,18 @@ class BattleTask(Common, MapMixin, ZipLineMixin, BattleMixin):
         4. 点击“领取”，记录领取状态。
 
         返回：
-            int: 扣掉本轮消耗理智后的剩余理智，如果理智不足则返回 0。
+            int: 正常领取后返回剩余理智，不足下一轮时返回 0。
+            None: 720P 已打开奖励页，但宿主复核或领取失败。
         """
         self.log_info(f"领取奖励,当前理智: {self.battle_ctx.left_ticket}, 本轮消耗理智: {self._battle_stage_cost}")
         self.wait_ui_stable(refresh_interval=1)
         start_time = self.active_time()
 
-        # 等待界面出现“可领取”
-        while not self.wait_feature(feature=fL.get_claim_page, time_out=1, raise_if_not_found=False):
+        # 720P 出口节点已经按过 F，宿主只复核领取页，避免对未知弹窗继续发送按键。
+        while not self.wait_feature(feature=fL.get_claim_page, time_out=5 if reward_open else 1, raise_if_not_found=False):
+            if reward_open:
+                self.mark_task_failure("720P 领取页复核失败，已停止领取")
+                return None
             if self.active_time() - start_time > 60:
                 return 0
             self.press_key("f", down_time=0.2)
@@ -1251,7 +1268,7 @@ class BattleTask(Common, MapMixin, ZipLineMixin, BattleMixin):
         # 本轮默认消耗理智
         need_ticket_number = self._battle_stage_cost
 
-        # 尝试点击“获得奖励”，失败则本轮减少消耗理智
+        # 先选择单倍奖励，确认后才由调用方更新本轮剩余理智。
         if not self.wait_click_feature(
             feature=fL.battle_cost_x1,
             time_out=2,
@@ -1259,7 +1276,7 @@ class BattleTask(Common, MapMixin, ZipLineMixin, BattleMixin):
             raise_if_not_found=False,
         ):
             self.mark_task_failure("未找到 '获得奖励' 按钮, 任务失败")
-            return 0
+            return None if reward_open else 0
 
         # 扣除本轮消耗理智
         sum_ticket_number = self.battle_ctx.left_ticket - need_ticket_number
@@ -1267,16 +1284,17 @@ class BattleTask(Common, MapMixin, ZipLineMixin, BattleMixin):
         if sum_ticket_number < 0:
             return 0  # 理智不足，不能继续
 
-        # 点击“领取”，失败则返回0
+        # 720P 交接失败时保留原理智数，避免进入正常耗尽后的离场或额外刷取。
         self.next_frame()
         if not self.wait_click_feature(
             feature=fL.skip_dialog_confirm,
             box=self.box_of_screen(0.627, 0.802, 0.670, 0.965),
             time_out=2,
             settle_time=1,
+            raise_if_not_found=not reward_open,
         ):
             self.mark_task_failure("领取失败")
-            return 0
+            return None if reward_open else 0
         # 预测下一轮是否还能继续
         next_sum = sum_ticket_number - need_ticket_number
         self.log_info(f"预测下一轮消耗理智: {need_ticket_number}, 预测下一轮剩余理智: {next_sum}")
@@ -1291,7 +1309,7 @@ class BattleTask(Common, MapMixin, ZipLineMixin, BattleMixin):
     def run(self):
         self.ensure_main(time_out=420)
         try:
-            self.run_battle()
+            return self.run_battle()
         finally:
             # 显式释放 YOLO/OpenVINO 相关资源，避免长期驻留在进程内存中。
             self.release_yolo_detector()

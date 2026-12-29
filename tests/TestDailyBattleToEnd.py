@@ -105,6 +105,15 @@ def _make_impl(task):
 
 
 class TestDailyBattleToEnd(unittest.TestCase):
+    def test_standalone_run_returns_battle_result_and_releases_detector(self):
+        for result in (False, True):
+            with self.subTest(result=result):
+                task = Mock()
+                task.run_battle.return_value = result
+                self.assertIs(BattleTask.run.__wrapped__(task), result)
+                task.run_battle.assert_called_once_with()
+                task.release_yolo_detector.assert_called_once_with()
+
     def test_failed_gather_navigation_cannot_enter_activation(self):
         task = SimpleNamespace(battle_ctx=BattleContext(), navigate_to_gather=Mock(return_value=False))
         self.assertFalse(BattleTask.battle_gather(task))
@@ -200,6 +209,59 @@ class TestDailyBattleToEnd(unittest.TestCase):
         )
         self.assertEqual(task.click.call_count, 2)
         task.to_restart.assert_called_once_with()
+
+    @patch("src.combat_720p.combat.fight_to_reward", return_value=False)
+    def test_720p_exit_only_handles_standard_claiming_rounds(self, fight_to_reward):
+        for enabled, gather, extra, standstill, use_sdk in (
+            (True, False, False, False, True), (False, False, False, False, False),
+            (True, True, False, False, False), (True, False, True, False, False),
+            (True, False, False, True, False), (True, True, False, True, False),
+            (True, True, True, False, False),
+        ):
+            with self.subTest(enabled=enabled, gather=gather, extra=extra, standstill=standstill):
+                task = Mock()
+                task.battle_ctx = BattleContext(left_ticket=0 if extra else 100, extra_run_limit=int(extra), no_battle=standstill)
+                task._battle_stage_cost = 20
+                task.get_battle_config.return_value = enabled
+                task.to_end.return_value = False
+                task.to_battle.side_effect = lambda **options: BattleTask.to_battle(task, **options)
+                fight_to_reward.reset_mock()
+                with patch("src.tasks.onetime.BattleTask.is_world_map_text", return_value=gather):
+                    self.assertFalse(BattleTask.battle_recycle(task))
+                self.assertEqual(fight_to_reward.call_count, int(use_sdk))
+                self.assertEqual(task.auto_battle.call_count, int(not use_sdk))
+                if not use_sdk:
+                    task.auto_battle.assert_called_once_with(no_battle=standstill)
+                self.assertEqual(task.to_end.call_count, int(not use_sdk))
+                task.get_claim.assert_not_called()
+
+    @patch("src.tasks.onetime.BattleTask.is_world_map_text", return_value=False)
+    @patch("src.combat_720p.combat.fight_to_reward", return_value=True)
+    def test_720p_claim_handoff_rechecks_page_without_pressing_f_again(self, fight, category):
+        for page, single, confirmed, ok in (
+            (False, False, False, False), (True, False, False, False),
+            (True, True, False, False), (True, True, True, True),
+        ):
+            with self.subTest(page=page, single=single, confirmed=confirmed):
+                task = Mock()
+                task.battle_ctx = BattleContext(left_ticket=20)
+                task._battle_stage_cost = 20
+                task.get_battle_config.return_value = True
+                task.to_battle.side_effect = lambda **options: BattleTask.to_battle(task, **options)
+                task.get_claim.side_effect = lambda **options: BattleTask.get_claim(task, **options)
+                task.wait_feature.return_value = page
+                task.wait_click_feature.side_effect = [single, confirmed]
+                task.active_time.return_value = 0
+                task.find_feature.side_effect = [[object()], []]
+                self.assertIs(BattleTask.battle_recycle(task), ok)
+                task.get_claim.assert_called_once_with(reward_open=True)
+                task.to_end.assert_not_called()
+                task.press_key.assert_not_called()
+                self.assertEqual(task.wait_click_feature.call_count, int(page) + int(single))
+                self.assertEqual(task.battle_ctx.left_ticket, 0 if ok else 20)
+                if not ok:
+                    task.mark_task_failure.assert_called_once()
+                    task.find_feature.assert_not_called()
 
     def test_recycle_does_not_wait_for_battle_after_failed_restart(self):
         task = Mock()
